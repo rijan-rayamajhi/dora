@@ -1,0 +1,23 @@
+name: Something went wrong
+description: Dora misheard, stopped, crashed or did the wrong thing
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling us. Please leave out private things: names, addresses, passwords, and lines of her log that show what you said at home.
+        Can a website, message or file make her act without you? Don't write it here; use **Security → Report a vulnerability**.
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "What did you say or do, what did you expect, and what did she do instead?" }
+    validations: { required: true }
+  - type: textarea
+    id: heard
+    attributes: { label: If she misheard you, description: "What you said, and what she heard. Which language, and which microphone (built in, AirPods, USB)?" }
+  - type: input
+    id: mac
+    attributes: { label: Mac and macOS, placeholder: "MacBook Air M2, macOS 26.3" }
+    validations: { required: true }
+  - type: input
+    id: commit
+    attributes: { label: Version of the code, description: "What `git rev-parse --short HEAD` says in the dora folder" }

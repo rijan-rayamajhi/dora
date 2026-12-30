@@ -1,0 +1,3 @@
+`lines.bin` turns a photo into a line drawing. It holds the weights (half precision, unchanged) of the "anime" style of **Informative Drawings**, MIT licence, see `LICENSE.txt`:
+Caroline Chan, Frédo Durand, Phillip Isola, "Learning to generate line drawings that convey geometry and semantics", CVPR 2022, https://github.com/carolineec/informative-drawings
+Taken from `anime.onnx` at https://huggingface.co/ipsilondev/informative-drawings-onnx (revision 8b82fc0163faed5e4e2c002c51cfa9cdaddee1cc, SHA-256 d0317ccb8713dfa45dbbfc6f51c038aa4d94d5ae4dd568eb0cfb8c2f91e3bd1c): weight and bias of each layer in order, little endian.

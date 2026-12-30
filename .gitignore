@@ -1,0 +1,12 @@
+.DS_Store
+# built by build-voice.sh
+Edith/speech/EdithVoice
+Edith/speech/mlx.metallib
+.build/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+dist/
+Local.xcconfig
+Edith/speech/turn/

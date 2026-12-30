@@ -1,0 +1,5 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Dora</title><style>html,body{margin:0;height:100%;overflow:hidden;background:transparent;color-scheme:light}canvas{display:block;width:100vw;height:100vh}</style></head><body><canvas id="c"></canvas><script src="stage.js"></script><script>
+edith.load('midnight');
+addEventListener('message',function(e){if(e.source!==parent||!Array.isArray(e.data))return;var d=e.data;if(['mood','feel','talk','look','kick'].indexOf(d[0])>=0)edith[d[0]](d[1],d[2])});
+parent.postMessage('edith-ready','*');
+</script></body></html>

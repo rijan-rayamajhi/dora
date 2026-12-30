@@ -1,0 +1,16 @@
+name: An idea
+description: Something Dora could do, or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes: { label: "What would you like to say to her, and what should happen?", placeholder: "“Hey Dora, …”" }
+    validations: { required: true }
+  - type: textarea
+    id: risk
+    attributes: { label: "Could it go wrong?", description: "Could it delete, send, pay for or reveal something? When should she ask first?" }
+  - type: checkboxes
+    id: help
+    attributes:
+      label: "Would you like to build it?"
+      options: [{ label: "Yes, I'd like to try" }]

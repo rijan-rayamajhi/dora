@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>LSUIElement</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Dora listens for your voice commands. Audio stays on this Mac.</string>
+<key>NSAudioCaptureUsageDescription</key><string>When you ask, Dora listens to what an app is playing and tells you what is said. The sound stays on this Mac and is not saved.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Dora turns your speech into text on this Mac.</string>
+<key>NSAppleEventsUsageDescription</key><string>Dora controls other apps to do what you ask.</string>
+<key>NSDesktopFolderUsageDescription</key><string>Dora works with files you ask about.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>Dora works with files you ask about.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>Dora works with files you ask about.</string>
+</dict></plist>
