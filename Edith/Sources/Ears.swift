@@ -378,10 +378,10 @@ final class Ears {
     /// How sure she must be that they have finished. On recordings this finds 97 of 100 finished sentences and ends 1 in 11 too early, which joining the pieces puts right.
     static let over = 0.5
     private func look(_ last: Date) {
-        looked = (last, looked?.at == last ? looked!.times + 1 : 1); let mine = run, sound = (goesOn ? before!.sound : []) + sentence()
-        DispatchQueue.global(qos: .userInteractive).async { let x = Owner.flat(sound); DispatchQueue.main.async { Scribe.shared.write(x) { [weak self] t, turn in
+        looked = (last, looked?.at == last ? looked!.times + 1 : 1); let mine = run, earlier = goesOn ? before!.sound : [], sound = earlier + sentence(), other = earlier + lock.withLock { clip }
+        DispatchQueue.global(qos: .userInteractive).async { let x = Owner.flat(sound), y = Scribe.trimmed(x).count > 3200 ? [] : Owner.flat(other); DispatchQueue.main.async { Scribe.shared.write(x, or: y) { [weak self] t, turn in
             guard let s = self, s.run == mine, s.mode == .talk, s.lock.withLock({ s.loudAt }) == last else { return } // they went on talking
-            s.seen = (last, t, turn); if s.trace == nil { Store.log("turn", String(format: "finished? %.2f after %.2fs of quiet", turn, Date().timeIntervalSince(last))) }; s.trace?(String(format: "finished? %.2f after %.2fs of quiet: ", turn, Date().timeIntervalSince(last)) + (t ?? ""))
+            s.seen = (last, t, turn); if s.trace == nil { Store.log("turn", String(format: "finished? %.2f after %.2fs of quiet", turn, Date().timeIntervalSince(last)) + (turn < 0 ? String(format: ", loudest %.4f, other microphone %.4f, %.1fs", x.reduce(0) { max($0, abs($1)) }, y.reduce(0) { max($0, abs($1)) }, Double(x.count) / 16000) : "")) }; s.trace?(String(format: "finished? %.2f after %.2fs of quiet: ", turn, Date().timeIntervalSince(last)) + (t ?? ""))
             if Ears.isOver(turn, s.words, t) { s.deliver() }
         } } }
     }
@@ -407,7 +407,7 @@ final class Ears {
     }
     private func deliver() {
         quiet?.invalidate(); guard let l = lock.withLock({ let l = listener; listener = nil; return l }) else { return }
-        let byHand = held, mine = sentence(), sound = (goesOn && !held ? before!.sound : []) + mine, whose = Owner.shared.check(lock.withLock { clip })
+        let byHand = held, mine = sentence(), sound = (goesOn && !held ? before!.sound : []) + mine, other = lock.withLock { clip }, whose = Owner.shared.check(lock.withLock { clip })
         let quietAt = lock.withLock { loudAt }, ready = seen.flatMap { $0.at == quietAt && !byHand ? $0 : nil }, soon = goesOn, half = before, from = soon ? firstAt ?? begunAt : begunAt; firstAt = from
         before = byHand ? nil : ((soon ? half!.sound : []) + mine, "", woke || soon && half!.first, (seen?.turn ?? 0) >= Ears.over); seen = nil; looked = nil; songAt = nil; endedAt = Date(); let stamp = endedAt; finishing = soon
         held = false; l.onText = { _ in }; refresh() // the next sentence is already being listened to
@@ -428,7 +428,7 @@ final class Ears {
         var first: Heard?, mix: String?, written = false
         func both() { guard written, let x = first else { return }; first = nil; ended(x, mix) }
         if let r = ready, r.text != nil || !Scribe.ready { mix = r.text; written = true }
-        else if Scribe.ready { DispatchQueue.global(qos: .userInteractive).async { let x = Owner.flat(sound); DispatchQueue.main.async { Scribe.shared.write(x) { t, _ in mix = t; written = true; both() } } } } else { written = true }
+        else if Scribe.ready { DispatchQueue.global(qos: .userInteractive).async { let x = Owner.flat(sound), y = Scribe.trimmed(x).count > 3200 ? [] : Owner.flat(other); DispatchQueue.main.async { Scribe.shared.write(x, or: y) { t, _ in mix = t; written = true; both() } } } } else { written = true }
         // Apple's final words are only worth a short wait when the sentence is English.
         l.finish(within: ready == nil || (ready!.text ?? "").isEmpty ? 2 : Heard.share(ready!.text!) >= 0.25 ? 0.05 : 0.35) { first = $0; both() }
     }

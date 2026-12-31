@@ -65,7 +65,7 @@ enum Store {
         _ = try? h.seekToEnd(); try? h.write(contentsOf: data)
     }
     /// Tests must not appear in the owner's log.
-    private static let testing = testArgs.contains { ["--do", "--check-talk", "--tones", "--instead", "--ask", "--ask-two", "--when", "--understand", "--rehearse", "--hand", "--echo", "--say", "--listen", "--snapshot", "--wake-bench", "--voices", "--setup-snapshot", "--settings-snapshot", "--draft", "--teach", "--as-new", "--as-idle", "--guest", "--long", "--scroll", "--speed", "--type"].contains($0) }
+    private static let testing = testArgs.contains { ["--do", "--job", "--watch", "--check-talk", "--tones", "--instead", "--ask", "--ask-two", "--when", "--understand", "--rehearse", "--hand", "--echo", "--say", "--listen", "--snapshot", "--wake-bench", "--voices", "--setup-snapshot", "--settings-snapshot", "--draft", "--teach", "--as-new", "--as-idle", "--guest", "--long", "--scroll", "--speed", "--type"].contains($0) }
     /// Talk in the room that was not for her leaves only its length in the log. Tests see the words.
     static func hidden(_ t: String) -> String { if testing { return String(t.suffix(60)) }; let n = t.split(whereSeparator: \.isWhitespace).count; return "(\(n) word\(n == 1 ? "" : "s"))" }
     private static let logLock = NSRecursiveLock()

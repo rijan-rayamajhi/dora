@@ -74,6 +74,8 @@ struct Job {
     var steps: [(what: String, state: String)] = [], now = ""
     /// Something was clicked or typed and nobody has looked since.
     var unseen = false
+    /// Something was looked at, or asked of the app itself, for this request.
+    private(set) var looked = false
     private(set) var opened: [Int: Windows.Win] = [:]
     var sorted = false, nudges = 0
     private var before: Set<Int> = [], used = "", lastStep = Date.distantPast
@@ -99,7 +101,7 @@ struct Job {
         }
     }
     /// A step has come back. Looking, or asking the app or file itself, counts as having checked.
-    mutating func saw(_ tool: String, _ command: String) { if Job.eyes.contains(tool) || (tool == "Bash" && !command.hasPrefix("sleep")) || tool == "Read" { unseen = false } }
+    mutating func saw(_ tool: String, _ command: String) { if Job.eyes.contains(tool) || (tool == "Bash" && !command.hasPrefix("sleep")) || tool == "Read" { unseen = false; if tool != "mcp__mac__point" { looked = true } } }
     /// Windows that came up within three seconds of one of her steps, in an app she was using.
     mutating func watch(_ on: [Windows.Win], at t: Date = Date()) {
         for w in on where !before.contains(w.id) && opened[w.id] == nil {

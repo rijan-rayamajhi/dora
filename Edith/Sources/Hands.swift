@@ -59,7 +59,7 @@ final class Hands {
             t("list_apps", "List running apps and which one is in front."),
             t("open_app", "Open an app or bring it to the front, by clicking it in the Dock or finding it with Spotlight.", ["name": s], ["name"]),
             t("open_site", "Open a website the way a person does: brings Safari to the front, opens a new tab, types the address and presses Return. Always use this for websites; it needs no permission. browser only if they want another one.", ["address": s, "browser": s], ["address"]),
-            t("open_file", "Open a file or show a folder in Finder with the keyboard. path is the whole path.", ["path": s], ["path"]),
+            t("open_file", "Open a file or show a folder in Finder with the keyboard; a folder that is already open is used again. path is the whole path. select true shows the file selected in its folder without opening it: do that before deleting, renaming, copying or sharing it.", ["path": s, "select": b], ["path"]),
             t("look", "Read the front window (or a named app's window) as numbered elements. Do this before click or type_text and again after acting.", ["app": s]),
             t("click", "Click an element from the latest look. label must be exactly the label shown for that number.", ["id": i, "label": s, "double": b, "why": why], ["id", "label"]),
             t("type_text", "Type into an element from the latest look, or into the focused field when id is left out. replace clears the field first. Never for passwords.", ["id": i, "text": s, "replace": b, "why": why], ["text"]),
@@ -102,6 +102,9 @@ final class Hands {
             t("profile", "Correct one line of the owner's profile. It replaces the whole line, so repeat what is still true. Empty text clears it. Never secrets.", ["topic": ["type": "string", "enum": Profile.topics.map(\.key)], "text": s], ["topic", "text"]),
             t("forget", "Remove a saved note about the owner. Give a few words exactly as they stand in that note.", ["words": s], ["words"]),
             t("talk_to_guest", "The owner asks you to talk to somebody in the room. Until they call you back, you only chat with that person and can do nothing on the Mac.", ["who": ["type": "string", "description": "for example: the owner's brother"]], ["who"]),
+            t("background", "Jobs that go on by themselves while you stay free to talk. start: a second Claude searches and reads the web, reads files, or writes a new file; it knows nothing of this conversation. watch: wait until a Claude session in Orca has finished or asks something. add: pass new words on to a running job. stop: end one. status: what is running and how far it is. The app itself tells the owner the result.", [
+                "do": ["type": "string", "enum": ["start", "watch", "add", "stop", "status"]], "title": ["type": "string", "description": "for start: two to five words, such as: phone prices in Nepal"], "task": ["type": "string", "description": "for start: everything it must know, with names, places and what the result should look like. For add: the new words"],
+                "session": ["type": "string", "description": "for watch: the name of the project folder, or empty for the only one at work"], "job": ["type": "integer", "description": "for add and stop: its number"]], ["do"]),
             t("open_setup", "Open one of Dora's own windows: settings (her voice, color, size, listening, starting at login), voice (learn the owner's voice again), about (their profile), permissions, or start.", ["page": ["type": "string", "enum": ["settings", "voice", "about", "permissions", "start"]]], ["page"]),
             t("learn_word", "Save a name or word that gets misheard, so it is recognised next time. meaning is a few words on who or what it is.", ["word": s, "misheard_as": s, "meaning": s], ["word"]),
             t("save_routine", "Save a named series of steps the user can ask for later.", ["name": s, "steps": s], ["name", "steps"])]
@@ -111,6 +114,7 @@ final class Hands {
     func call(_ name: String, _ a: [String: Any]) throws -> [[String: Any]] {
         func s(_ k: String) -> String { a[k] as? String ?? "" }
         func num(_ k: String) -> Double? { (a[k] as? NSNumber)?.doubleValue }
+        if !["wait_for", "screenshot", "look", "plan"].contains(name) { restless = false }
         switch name {
         case "list_apps":
             let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
@@ -133,12 +137,13 @@ final class Hands {
             return text("Removed: " + gone.joined(separator: " | "))
         case "talk_to_guest": return text("Ready. Greet them now; from their next words on it is only a chat.")
         case "open_setup": return text("The window is open.")
+        case "background": return text(s("told").isEmpty ? "Nothing done: only the Dora app can do this." : s("told")) // the app has done it and filled this in
         case "remember": Store.append("- " + s("fact").replacingOccurrences(of: "\n", with: " "), to: Store.memory); return text("Saved.")
         case "learn_word":
             func one(_ k: String) -> String { String(s(k).split(whereSeparator: { $0.isNewline || "=()".contains($0) }).joined(separator: " ").prefix(80)) }
             Store.append(one("word") + " = " + one("misheard_as") + (one("meaning").isEmpty ? "" : " (\(one("meaning")))"), to: Words.file); return text("Saved.")
         case "save_routine": Store.append("## \(s("name"))\n\(s("steps"))\n", to: Store.routines); return text("Saved.")
-        case "screenshot": return try screenshot(num("screen").map { Int($0) })
+        case "screenshot": unpicked = false; return try screenshot(num("screen").map { Int($0) })
         case "explore": return text(Explore.survey())
         case "what_song": return text(try whatSong())
         case "listen": return text(try listen(s("app"), min(90, max(5, num("seconds") ?? 30)), more: a["more"] as? Bool == true))
@@ -170,7 +175,7 @@ final class Hands {
         switch name {
         case "open_app": let how = try show(s("name")); target = nil; readAt = Date(); return text("Opened \(s("name"))\(how).")
         case "open_site": return text(try visit(s("address"), in: s("browser")))
-        case "open_file": return text(try openFile(s("path")))
+        case "open_file": return text(try a["select"] as? Bool == true ? pick(s("path")) : openFile(s("path")))
         case "point":
             var r: CGRect
             if a["id"] != nil {
@@ -178,6 +183,7 @@ final class Hands {
                 guard let f = frame(e.el) else { throw Fail(m: "That is not on screen. Scroll to it or open what contains it, then look again.") }; r = f
             } else {
                 guard shot.width > 0, let x = num("x"), let y = num("y") else { throw Fail(m: "Take a screenshot first, or give an id from look.") }
+                if let now = try moved(x, y, "point") { return now }
                 let k = area.width / shot.width, w = (num("w") ?? 40) * k, h = (num("h") ?? 40) * k, c = Hands.spot(x, y, shot, area); r = CGRect(x: c.x - w / 2, y: c.y - h / 2, width: w, height: h)
                 // Snap to the real button under that point when there is one of about that size.
                 var under: AXUIElement?
@@ -186,7 +192,7 @@ final class Hands {
             guard NSScreen.screens.contains(where: { g in CGRect(x: g.frame.minX, y: NSScreen.screens[0].frame.height - g.frame.maxY, width: g.frame.width, height: g.frame.height).contains(CGPoint(x: r.midX, y: r.midY)) }) else { throw Fail(m: "That is outside the screen. Scroll to it, then look again.") }
             pointed = r; pointedAt = Date()
             return text("Shown. ring=\(Int(r.minX)),\(Int(r.minY)),\(Int(r.width)),\(Int(r.height))")
-        case "look": return text(try look(s("app")) + (Box.open().map { "\n(macOS is showing a box only the user may answer: \($0.text.prefix(200)))" } ?? ""))
+        case "look": unpicked = false; return text(try look(s("app")) + mix() + (Box.open().map { "\n(macOS is showing a box only the user may answer: \($0.text.prefix(200)))" } ?? ""))
         case "click":
             let e = try element(a), label = s("label")
             guard label == e.label else { throw Fail(m: "Element \(a["id"] ?? "?") is now “\(e.label)”, not “\(label)”. Look again.") }
@@ -197,11 +203,13 @@ final class Hands {
             try mouse(CGPoint(x: f.midX, y: f.midY), a["double"] as? Bool == true ? 2 : 1); return text("Clicked “\(label)”.")
         case "click_at":
             guard shot.width > 0, let x = num("x"), let y = num("y") else { throw Fail(m: "Take a screenshot first.") }
-            let pt = Hands.spot(x, y, shot, area); var under: AXUIElement?
+            let pt = Hands.spot(x, y, shot, area); var under: AXUIElement?, sure = false
             // The description was judged, so it has to match a risky button that is really there.
             if AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(pt.x), Float(pt.y), &under) == .success, let u = under, ["AXButton", "AXMenuItem", "AXLink", "AXPopUpButton"].contains(str(u, kAXRoleAttribute)) {
-                let l = label(u); if !l.isEmpty, !Policy.labelOK(l), !Policy.songOK(l), !s("what").localizedCaseInsensitiveContains(l) { throw Fail(m: "The button there is “\(l)”. Call click_at again with what set to exactly that.") }
+                let l = label(u); sure = l.count > 1 && s("what").localizedCaseInsensitiveContains(l) // the button itself is still there under its name
+                if !l.isEmpty, !Policy.labelOK(l), !Policy.songOK(l), !Policy.stepOK(l), !s("what").localizedCaseInsensitiveContains(l) { throw Fail(m: "The button there is “\(l)”. Call click_at again with what set to exactly that.") }
             }
+            if !sure, let now = try moved(x, y, "click_at") { return now }
             try mouse(pt, 1); return text("Clicked." + same())
         case "move_mouse":
             var p = pointer()
@@ -240,7 +248,9 @@ final class Hands {
             // Say what is in the field now, so doubled or missing text is noticed.
             if let f: AXUIElement = get(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute), str(f, kAXSubroleAttribute) != kAXSecureTextFieldSubrole as String { let v = str(f, kAXValueAttribute); if !v.isEmpty { return text("Typed. The field now \(v.count > 300 ? "ends with" : "reads"): “\(v.suffix(300))”") } }
             return text("Typed." + same())
-        case "press_key": let was = state(); try key(s("key")); settle(); return text("Pressed \(s("key"))." + (state() == was ? same() : ""))
+        case "press_key":
+            if unpicked, Policy.chord(s("key")).contains("delete") || Policy.chord(s("key")).contains("backspace") { throw Fail(m: "Nothing was pressed: it is not certain that the right file is selected. Take a screenshot first.") }
+            let was = state(); try key(s("key")); settle(); return text("Pressed \(s("key"))." + (state() == was ? same() : ""))
         case "scroll":
             // The Mac scrolls whatever lies under the pointer, so the pointer goes over the right window first.
             let app = target.flatMap { $0.isTerminated ? nil : $0 } ?? NSWorkspace.shared.frontmostApplication
@@ -330,12 +340,44 @@ final class Hands {
         Thread.sleep(forTimeInterval: 0.6); target = run; readAt = Date(); let now = title()
         return "Typed \(to) in a new \(app) tab and pressed Return. " + (now == was || now.isEmpty ? "The page has not shown its name yet: use wait_for or a screenshot." : "The window now says “\(clip(now))”.")
     }
+    private func titles(_ app: NSRunningApplication) -> [String] { let ax = AXUIElementCreateApplication(app.processIdentifier); AXUIElementSetMessagingTimeout(ax, 1); return (get(ax, kAXWindowsAttribute) as [AXUIElement]? ?? []).map { str($0, kAXTitleAttribute) } }
+    /// A file should have been selected, but nobody has seen that it is: then nothing may be deleted by key.
+    private var unpicked = false
+    /// Shows one file selected in its folder, in the window that is already open if there is one.
+    private func pick(_ given: String) throws -> String {
+        unpicked = true; let path = Policy.expand(given), name = (path as NSString).lastPathComponent, shown = FileManager.default.displayName(atPath: path)
+        guard FileManager.default.fileExists(atPath: path) else { throw Fail(m: "There is nothing at \(given).") }
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]); let end = Date().addingTimeInterval(3); var got: [String] = []
+        while Date() < end {
+            Thread.sleep(forTimeInterval: 0.25)
+            guard let f = NSWorkspace.shared.frontmostApplication, f.bundleIdentifier == "com.apple.finder" else { continue }
+            got = picked(f); if got == [name] || got == [shown] { unpicked = false; target = nil; readAt = Date(); return "“\(name)” is selected in Finder, and nothing else is." }
+        }
+        target = nil; readAt = Date(); return "Finder was asked to select “\(name)”, but that could not be checked\(got.isEmpty ? "" : " (selected: \(got.prefix(5).joined(separator: ", ")))"). Take a screenshot before you press anything."
+    }
+    /// The names of what is selected in the front Finder window, whatever its view.
+    private func picked(_ app: NSRunningApplication) -> [String] {
+        let ax = AXUIElementCreateApplication(app.processIdentifier); AXUIElementSetMessagingTimeout(ax, 0.5)
+        guard let list: AXUIElement = get(ax, kAXFocusedUIElementAttribute) else { return [] }
+        func name(_ e: AXUIElement, _ deep: Int = 0) -> String? {
+            if ["AXTextField", "AXStaticText", "AXImage"].contains(str(e, kAXRoleAttribute)) { for k in [kAXFilenameAttribute, kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute] { let v = str(e, k); if !v.isEmpty { return v } } }
+            guard deep < 4 else { return nil }; for k in get(e, kAXChildrenAttribute) as [AXUIElement]? ?? [] { if let n = name(k, deep + 1) { return n } }; return nil
+        }
+        let on: [AXUIElement] = get(list, kAXSelectedRowsAttribute) ?? get(list, kAXSelectedChildrenAttribute) ?? []; return on.map { name($0) ?? "?" }
+    }
     private func openFile(_ given: String) throws -> String {
         let path = Policy.expand(given); var dir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &dir) else { throw Fail(m: "There is nothing at \(given).") }
+        let old = NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.finder" }.map { titles($0).count } ?? 0
         _ = try show("Finder"); guard let f = NSWorkspace.shared.frontmostApplication, f.bundleIdentifier == "com.apple.finder" else { throw Fail(m: "Finder did not come to the front. Look at the screen.") }
         let began = Date(), folder = dir.boolValue && !NSWorkspace.shared.isFilePackage(atPath: path)
-        try key("cmd+n"); Thread.sleep(forTimeInterval: 0.6); try key("cmd+shift+g"); Thread.sleep(forTimeInterval: 0.7)
+        // Already open: macOS brings that very window to the front instead of making a second one.
+        if folder, titles(f).contains(FileManager.default.displayName(atPath: path)) {
+            NSWorkspace.shared.open(URL(fileURLWithPath: path)); Thread.sleep(forTimeInterval: 0.5); target = nil; readAt = Date(); return "The folder was already open and is in front now."
+        }
+        // Without any window, coming to the front already makes one; a second would only be in the way.
+        var made = false; if old == 0 { for _ in 0..<4 where !made { made = !titles(f).isEmpty; if !made { Thread.sleep(forTimeInterval: 0.15) } } }
+        if !made { try key("cmd+n"); Thread.sleep(forTimeInterval: 0.6) }; try key("cmd+shift+g"); Thread.sleep(forTimeInterval: 0.7)
         guard let box = focused(), ["AXTextField", "AXComboBox"].contains(str(box, kAXRoleAttribute)), NSWorkspace.shared.frontmostApplication?.processIdentifier == f.processIdentifier else { throw Fail(m: "Finder's “Go to Folder” box did not open. Look at the screen.") }
         try key("cmd+a"); try type(path); Thread.sleep(forTimeInterval: 0.5); try key("return"); Thread.sleep(forTimeInterval: 0.9)
         if Human.shared.acted(since: began) { throw Fail(m: "Stopped, because the user started using the mouse or keyboard. Look again before going on.") }
@@ -365,6 +407,55 @@ final class Hands {
             }
         }
         return px
+    }
+    /// The last screenshot itself and where Dora's own windows were in it, to see whether a place still looks as it did.
+    private var picture: CGImage?, minesThen: [CGRect] = [], moves = 0
+    /// Dora's own windows, in the pixels of the screenshot.
+    private func mines() -> [CGRect] {
+        let on = area, k = shot.width / max(1, on.width)
+        return (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).filter { NSRunningApplication(processIdentifier: $0[kCGWindowOwnerPID as String] as? Int32 ?? 0)?.bundleIdentifier == Hands.me }
+            .compactMap { ($0[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } }
+            .map { CGRect(x: ($0.minX - on.minX) * k, y: ($0.minY - on.minY) * k, width: $0.width * k, height: $0.height * k) }
+    }
+    /// Seconds pass between a screenshot and what is done with it. If that place has changed meanwhile, nothing is done and the new picture goes back at once.
+    /// Something that never stands still, such as a video, is let through the third time.
+    private func moved(_ x: Double, _ y: Double, _ tool: String) throws -> [[String: Any]]? {
+        guard let old = picture, let now = try? capture(), now.width == old.width, now.height == old.height else { return nil }
+        let r = CGRect(x: x - 80, y: y - 80, width: 160, height: 160).intersection(CGRect(x: 0, y: 0, width: old.width, height: old.height)), hide = minesThen + mines()
+        guard r.width > 40, r.height > 40, Hands.alike(Hands.patch(old, r), Hands.patch(now, r), without: hide.map { $0.offsetBy(dx: -r.minX, dy: -r.minY) }.map { CGRect(x: $0.minX * 80 / r.width, y: $0.minY * 80 / r.height, width: $0.width * 80 / r.width, height: $0.height * 80 / r.height) }) < Hands.still else { moves = 0; return nil }
+        guard moves < 2 else { moves = 0; return nil }; moves += 1
+        return text("Not done: that place has changed since your screenshot. This is the screen now. Find the place again in this picture and call \(tool) again straight away.") + (try screenshot(Hands.displays.firstIndex(of: screen).map { $0 + 1 }))
+    }
+    static let still = 0.8
+    /// A piece of a picture as 80 by 80 grey squares.
+    static func patch(_ im: CGImage, _ r: CGRect) -> [UInt8] {
+        var px = [UInt8](repeating: 0, count: 6400); guard let c = im.cropping(to: r) else { return px }
+        px.withUnsafeMutableBytes { b in guard let g = CGContext(data: b.baseAddress, width: 80, height: 80, bitsPerComponent: 8, bytesPerRow: 80, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return }; g.interpolationQuality = .medium; g.draw(c, in: CGRect(x: 0, y: 0, width: 80, height: 80)) }
+        return px
+    }
+    /// How alike two such pieces are, 1 being the same (structural similarity over squares of 8). Squares under Dora's own windows do not count.
+    static func alike(_ a: [UInt8], _ b: [UInt8], without: [CGRect] = []) -> Double {
+        var sum = 0.0, n = 0.0
+        for by in 0..<10 { for bx in 0..<10 where !without.contains(where: { $0.intersects(CGRect(x: bx * 8, y: by * 8, width: 8, height: 8)) }) {
+            var sa = 0.0, sb = 0.0, aa = 0.0, bb = 0.0, ab = 0.0
+            for y in by * 8..<by * 8 + 8 { for x in bx * 8..<bx * 8 + 8 { let p = Double(a[y * 80 + x]), q = Double(b[y * 80 + x]); sa += p; sb += q; aa += p * p; bb += q * q; ab += p * q } }
+            let ma = sa / 64, mb = sb / 64, va = aa / 64 - ma * ma, vb = bb / 64 - mb * mb, c = ab / 64 - ma * mb
+            sum += (2 * ma * mb + 6.5) * (2 * c + 58.5) / ((ma * ma + mb * mb + 6.5) * (va + vb + 58.5)); n += 1
+        } }
+        return n < 20 ? 1 : sum / n
+    }
+    /// Says when the page in front is a YouTube mix or playlist, so that one song does not turn into fifty.
+    private func mix() -> String {
+        guard let app = NSWorkspace.shared.frontmostApplication, Hands.browsers.values.contains(app.localizedName ?? "") else { return "" }
+        let ax = AXUIElementCreateApplication(app.processIdentifier); AXUIElementSetMessagingTimeout(ax, 0.4)
+        guard let w: AXUIElement = get(ax, kAXFocusedWindowAttribute) else { return "" }
+        var at = str(w, kAXDocumentAttribute), queue = [w], n = 0; let end = Date().addingTimeInterval(0.4)
+        while at.isEmpty, n < queue.count, n < 200, Date() < end { let e = queue[n]; n += 1; if str(e, kAXRoleAttribute) == "AXWebArea" { at = (get(e, kAXURLAttribute) as NSURL?)?.absoluteString ?? ""; break }; queue += get(e, kAXChildrenAttribute) ?? [] }
+        return Hands.mixed(at)
+    }
+    static func mixed(_ url: String) -> String {
+        guard let c = URLComponents(string: url), c.host?.hasSuffix("youtube.com") == true, let q = c.queryItems, q.contains(where: { $0.name == "list" }), let v = q.first(where: { $0.name == "v" })?.value else { return "" }
+        return "\n(This page is a YouTube mix or playlist: other videos will follow. If the user asked for one song or video only, open it alone with open_site: https://www.youtube.com/watch?v=\(v))"
     }
     /// How many of the small squares differ; a blinking cursor stays below five.
     static func differs(_ a: [UInt8], _ b: [UInt8]) -> Int { a.count == b.count ? zip(a, b).reduce(0) { $0 + (abs(Int($1.0) - Int($1.1)) > 12 ? 1 : 0) } : Int.max }
@@ -396,9 +487,11 @@ final class Hands {
         }
         return words < 4 ? nil : false
     }
+    /// The last wait ended because the screen never stood still.
+    private var restless = false
     private func wait(_ want: String, gone: Bool, file: String, app: String, limit: Double) throws -> String {
         let t0 = Date(); func spent() -> String { String(format: "after %.0f seconds", Date().timeIntervalSince(t0)) }
-        let box = Box.open(), path = Policy.expand(file); var size = -1, last: [UInt8] = [], moved = false, blind = false
+        let box = Box.open(), path = Policy.expand(file); var size = -1, last: [UInt8] = [], moved = false, blind = false, calm = 0, since: Date?
         if want.isEmpty, file.isEmpty { last = try small(capture()) }
         while Date().timeIntervalSince(t0) < limit {
             if !file.isEmpty { // there, and no longer growing
@@ -409,10 +502,13 @@ final class Hands {
                 else if let there = shows(want, app) { if there != gone { return gone ? "It is gone \(spent())." : "It is there \(spent())." } } else { blind = true; break }
             } else {
                 let now = try small(capture()), d = Hands.differs(last, now); last = now
-                if d >= 5 { moved = true } else if moved { return "The screen changed and has settled \(spent()). Take a screenshot." }
+                if d >= 5 { moved = true; calm = 0; since = since ?? Date() } else { calm += 1 }
+                // A video or a working session never settles; waiting longer is only useful when it is asked for again.
+                if let f = since, calm < 2, !restless, Date().timeIntervalSince(f) > 5 { restless = true; return "The screen keeps changing \(spent()), so it will not settle: a video, or something still at work. Take a screenshot. To wait for a result, use wait_for with text that will show when it is there, or call it again as it was to wait the whole time." }
+                if moved, calm >= 2 { return "The screen changed and has settled \(spent()). Take a screenshot." }
             }
             if box == nil, let b = Box.open() { return "macOS is now showing a box only the user may answer: “\(b.text.prefix(200))”. The app has told them. Use wait_for with that text and gone true." }
-            for _ in 0..<8 { if woken(since: t0) { return Hands.spoke }; Thread.sleep(forTimeInterval: 0.1) }
+            for _ in 0..<4 { if woken(since: t0) { return Hands.spoke }; Thread.sleep(forTimeInterval: 0.1) }
         }
         return blind ? "This window's text can't be read. Use wait_for without text, then a screenshot." : "Not yet, \(spent()). Look at the screen, then wait again if it is still moving, or tell the user what holds it up."
     }
@@ -641,8 +737,8 @@ final class Hands {
         else { screen = all.count > 1 ? window(of: NSWorkspace.shared.frontmostApplication).flatMap { Hands.holding($0, all.map(CGDisplayBounds)) }.map { all[$0] } ?? all[0] : all[0] }
         readAt = Date(); let im = try capture(); seen = small(im); seenArea = area; target = nil
         guard let jpg = NSBitmapImageRep(cgImage: im).representation(using: .jpeg, properties: [.compressionFactor: 0.7]) else { throw Fail(m: "Could not take a screenshot.") }
-        shot = CGSize(width: im.width, height: im.height)
-        return [["type": "image", "data": jpg.base64EncodedString(), "mimeType": "image/jpeg"], ["type": "text", "text": "Screenshot\(all.count > 1 ? " of screen \((all.firstIndex(of: screen) ?? 0) + 1) of \(all.count)" : ""), \(im.width) by \(im.height) pixels." + (Box.open().map { " macOS is showing a box only the user may answer: “\($0.text.prefix(200))”." } ?? "")]]
+        shot = CGSize(width: im.width, height: im.height); picture = im; minesThen = mines()
+        return [["type": "image", "data": jpg.base64EncodedString(), "mimeType": "image/jpeg"], ["type": "text", "text": "Screenshot\(all.count > 1 ? " of screen \((all.firstIndex(of: screen) ?? 0) + 1) of \(all.count)" : ""), \(im.width) by \(im.height) pixels." + (Box.open().map { " macOS is showing a box only the user may answer: “\($0.text.prefix(200))”." } ?? "") + mix()]]
     }
     /// The chosen screen, at most 1440 pixels wide, straight from macOS; the separate program is only the second choice.
     func capture() throws -> CGImage {

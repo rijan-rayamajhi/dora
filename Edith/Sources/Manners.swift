@@ -7,7 +7,7 @@ enum Manners {
     static let urgent: Set = ["stop", "wait", "no", "hold", "hey", "dora", "sorry", "actually", "excuse", "but", "what", "why", "how", "parkha", "parkhanu", "roka", "hoina", "ek", "ekchin", "रोक", "पर्ख", "होइन", "एकछिन"]
     static let goOn: Set = ["go on", "continue", "carry on", "keep going", "go ahead", "please continue", "sorry go on", "sorry continue", "yes go on", "yeah go on", "okay go on", "okay continue", "yes continue", "bhana", "bhannus", "bhanna", "भन", "भन्नुस्", "भनिराख"]
     // MARK: spoken answers to "Can I…?"
-    private static let agree: Set = ["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "allow", "approve", "approved", "confirm", "confirmed", "hunchha", "huncha", "hunxa", "hajur", "ho", "gara", "garnus", "garnu", "हुन्छ", "हो", "हजुर", "गर", "गर्नुस्", "गरौं"]
+    private static let agree: Set = ["यस", "yes", "yeah", "yep", "yup", "sure", "ok", "okay", "allow", "approve", "approved", "confirm", "confirmed", "hunchha", "huncha", "hunxa", "hajur", "ho", "gara", "garnus", "garnu", "हुन्छ", "हो", "हजुर", "गर", "गर्नुस्", "गरौं"]
     private static let along: Set = ["please", "it", "do", "go", "ahead", "that", "this", "dora", "डोरा", "दोरा", "अगाडि", "बढ", "बढ्नुस्", "बढ्नु", "agadi", "badha", "badhnus", "you", "can", "now", "just", "la", "ल", "na", "न", "of", "course", "thanks", "allowed", "permission", "granted"]
     /// "Yes, send it" is a yes to a question about sending; "okay, open that" is something new.
     private static let deeds: Set = ["send", "open", "delete", "click", "press", "run", "move"]
@@ -25,7 +25,8 @@ enum Manners {
         if agreeing.contains(w.joined(separator: " ")) { return true }
         let asked = about.map(words), s = w.joined(separator: " ")
         if s.contains("can you") { return nil } // "okay, can you open that" asks for something
-        return w.count <= 8 && agree.contains(f) && w.allSatisfy { agree.contains($0) || along.contains($0) || (deeds.contains($0) && asked?.contains($0) ?? true) } ? true : nil
+        // "Yes, yes, yes. Yes, you can do that" is as clear as one yes, however often it is said.
+        return Set(w).count <= 8 && w.count <= 20 && agree.contains(f) && w.allSatisfy { agree.contains($0) || hesitations.contains($0) || along.contains($0) || (deeds.contains($0) && asked?.contains($0) ?? true) } ? true : nil
     }
     /// What was said while a question of hers is open.
     enum Reply { case yes, no, unclear, words }
@@ -52,6 +53,16 @@ enum Manners {
     static func isQuestion(_ t: String) -> Bool {
         let w = words(t); if t.trimmingCharacters(in: .whitespaces).hasSuffix("?"), !["can", "could", "will", "would", "please"].contains(w.first ?? "") { return true }
         return ["what", "what's", "whats", "who", "who's", "when", "where", "where's", "why", "how", "how's", "which", "is", "are", "am", "do", "does", "did", "ke", "kati", "kasto", "kaha", "kahile", "kina", "ko"].contains(w.first ?? "") || w.contains { ["के", "कति", "कस्तो", "कहाँ", "कहिले", "किन", "kati", "kasto"].contains($0) }
+    }
+    /// A question that can only be answered by looking at this Mac now: who is singing, what is on the screen, has it loaded.
+    static func asksNow(_ t: String) -> Bool {
+        isQuestion(t) && Ears.match(#"\b(singing|playing|loading|loaded)\b|\bon (the|my|this) screen\b|\b(this|the) (song|video|page|window|tab)\b.*\?|\bgairaheko\b|गाइरहेको|बजिरहेको|स्क्रिनमा"#, t)
+            && !Ears.match(#"\b(know how|how (do|can|to)|what (song|music) is (this|that|it))\b"#, t)
+    }
+    /// "I'm opening it", "Looking at the page": what she is about to do, not an answer.
+    static func announces(_ t: String) -> Bool {
+        let x = Feeling.plain(t).trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "’", with: "'")
+        return Ears.match(#"^((okay|sure|yes|oh|right)\W+)?((i'm|i am|i'll|i will|let me|let's)\b|(?!(nothing|something|anything|everything|king|bring|sing|during)\b)[a-z]+ing\b)|(दैछु|्छु|ँछु)\s*[।.!]?$"#, x)
     }
     static func isNod(_ t: String) -> Bool { let w = words(t); return !w.isEmpty && w.count <= 4 && w.allSatisfy(nods.contains) }
     /// Takes out runs of words that Dora herself is saying, in case some of her voice leaks into the microphone.

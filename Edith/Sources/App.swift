@@ -29,11 +29,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         beat = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick(); if let s = self, !s.sawOwner, Human.shared.last > .distantPast { s.sawOwner = true; Store.log("hands", "your real mouse or keyboard is recognised, so Dora can give way") } }
         Human.shared.start()
         brain.onPoint = { [weak self] r, t in self?.pointer.show(r, t); self?.timing("pointing at \(r): \(t)") }
+        brain.onJob = { [weak self] i in guard let s = self else { return "" }; return s.jobs.handle(i, nepali: s.nepaliNow) }
+        jobs.onNews = { [weak self] say, more, ne in guard let s = self else { return }; s.brain.news.append(more); s.waitingNews.append((say, ne)); s.timing("job news waits for a free moment"); s.bringNews() }
         brain.onCheck = { [weak self] in m.text = "Checking the result…"; self?.skipping = false; self?.said = 0; self?.pet.mood("work") }
         m.close = { [weak self] in self?.pet.model.typing = false; self?.pet.model.draft = ""; self?.pet.show(0.1) }
         m.stop = { [weak self] in self?.stop() }
 
-        brain.onText = { [weak self] t in guard let s = self, s.brain.busy else { return }; s.put(t) }
+        brain.onText = { [weak self] t in guard let s = self, s.brain.busy, !s.brain.checked, !s.brain.tooEarly(t) else { return }; s.put(t) }
         brain.onStream = { [weak self] t in if App.forHer(t), self?.ears.goingOn == false { self?.reveal() }; self?.speakAlong(t) }
         brain.onLead = { [weak self] t in self?.speakAlong(t + " ", last: true, lead: true) }
         // Nothing is changed on the Mac while they are still in the middle of a sentence.
@@ -63,10 +65,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             m.busy = false; m.choice = nil; s.skipping = false; if s.brain.guest != nil { s.guestTalk.append("Dora: " + t) }; if let g = s.nextGuest { s.nextGuest = nil; if !bad { DispatchQueue.main.async { s.meet(g) } } }
             s.timing(String(format: "finished %.1fs after the request: %@", Date().timeIntervalSince(s.askedAt), String(t.prefix(60))))
             let how = bad || t == "Stopped." ? .done : s.brain.outcome
-            if how != .ignore { s.awaiting = how == .waiting && !s.ears.goingOn; s.others = 0; s.repliedAt = Date() } else if !s.lastNamed { s.others += 1 }
+            do { let p = s.brain.pace; func after(_ d: Date?) -> String { d.map { String(format: "%.1fs", $0.timeIntervalSince(p.sent)) } ?? "none" }
+                s.timing("stages: heard \(String(format: "%.1fs", s.ears.lag)), first words \(after(p.words)), first sound \(after(s.soundAt)), finished \(after(Date())), \(p.steps) steps, \(p.looks) pictures, steps themselves \(String(format: "%.1fs", p.hands)), \(s.brain.size) tokens") }
+            if how != .ignore { s.awaiting = how == .waiting && !s.ears.goingOn; s.others = 0; s.repliedAt = Date(); s.quietTalk = 0 } else if !s.lastNamed { if Owner.shared.knows, s.whoseNow == .me { s.quietTalk += 1 } else { s.others += 1 } }
             if how == .bye { m.text = App.friendly(t); s.voice.finish(); s.farewell(); return }
             // Two things in a row that were not for her: the talk has moved on, so she stops listening until she is called.
-            if how == .ignore, s.others >= 3, !s.awaiting { s.others = 0; s.timing("others are talking, back to waiting"); s.ears.cancel() }
+            if how == .ignore, s.others >= 3 || s.quietTalk >= 8, !s.awaiting { s.others = 0; s.quietTalk = 0; s.timing("others are talking, back to waiting"); s.ears.cancel() }
             s.ears.patience = how == .ignore ? Ears.brief : Ears.linger; if how == .waiting && s.spoken && !s.gone { s.ears.converse() }
             if how == .ignore, s.shy { // it was not for her, so it is as if nothing had been said
                 s.shy = false; s.unheard(); if s.pondered { s.pondered = false; s.pet.mood(s.ears.open ? "listen" : "idle") }; s.rest(); let l = s.left; s.left = ""; s.voice.finish()
@@ -95,7 +99,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Hush.shared.talking = { [weak self] in guard let s = self, s.brain.step?.tool != Song.tool else { return false }; return s.ears.attending || s.voice.speaking && !s.voice.silent && !s.voice.paused }
         Hush.shared.soon = { [weak self] in guard let s = self, s.brain.step?.tool != Song.tool else { return false }; return s.brain.busy && !s.shy && s.spoken && s.speak && !s.gone && m.choice == nil }
         voice.skipped = { [weak self] in self?.timing("skipped, its moment had passed: \($0)") }
-        voice.onStart = { [weak self] in Hush.shared.start(); self?.song.speaking(); self?.trip.found(); if let s = self, s.brain.busy || s.spokeReply { s.timing(String(format: "first sound %.1fs after the request", Date().timeIntervalSince(s.askedAt))) }; 
+        voice.onStart = { [weak self] in Hush.shared.start(); self?.song.speaking(); self?.trip.found(); if let s = self, s.brain.busy || s.spokeReply { if s.soundAt == nil { s.soundAt = Date() }; s.timing(String(format: "first sound %.1fs after the request", Date().timeIntervalSince(s.askedAt))) }; 
             guard let s = self else { return }
             if s.ears.duplex { if s.ears.hearing { s.ears.talking = true; s.interrupted() } else { s.ears.talking = true } } else { s.ears.muted = true } // without echo cancelling she can't listen while talking
             if !s.voice.paused { s.pet.js("edith.talk(true)") } }
@@ -110,13 +114,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 return
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if self?.voice.speaking == false { self?.ears.muted = false } } }
-        ears.onWake = { [weak self] in guard let s = self else { return }; s.gone = false; s.others = 0; s.brain.warm(); if s.speak { s.voice.warm() }; Hush.shared.start(); NSSound(named: "Pop")?.play(); s.pet.mood("listen"); s.listening(); s.pet.show() }
+        ears.onWake = { [weak self] in guard let s = self else { return }; s.stirred = Date(); s.gone = false; s.others = 0; s.quietTalk = 0; s.brain.warm(); if s.speak { s.voice.warm() }; Hush.shared.start(); NSSound(named: "Pop")?.play(); s.pet.mood("listen"); s.listening(); s.pet.show() }
         // "Hey Dora" again in the middle of a conversation: show that she is listening.
-        ears.onCalled = { [weak self] in guard let s = self else { return }; s.cut = nil; s.voice.stop(); Hush.shared.start(); NSSound(named: "Pop")?.play(); if !s.brain.busy { s.ears.patience = Ears.linger; s.pet.mood("listen") }; s.listening(); s.pet.show() }
-        ears.onPartial = { [weak self] t in guard Hush.isTalk(t), let s = self, !s.song.on else { return }; Hush.shared.start(); s.bars() }
+        ears.onCalled = { [weak self] in guard let s = self else { return }; s.stirred = Date(); s.cut = nil; s.voice.stop(); Hush.shared.start(); NSSound(named: "Pop")?.play(); if !s.brain.busy { s.ears.patience = Ears.linger; s.pet.mood("listen") }; s.listening(); s.pet.show() }
+        ears.onPartial = { [weak self] t in self?.stirred = Date(); self?.unsettled = true; guard Hush.isTalk(t), let s = self, !s.song.on else { return }; Hush.shared.start(); s.bars() }
         ears.tones = m.tones; m.stillTalking = { [weak self] in self?.ears.hearing == true }
-        ears.onCommand = { [weak self] h in guard let s = self else { return }; if h.text.isEmpty, s.cut != nil { s.carryOn() } else if h.text.isEmpty { if !s.brain.busy && !s.ears.open { s.pet.mood("idle"); m.text = "I didn't catch that."; s.pet.show(3) } else { s.unheard() } } else { s.heard(h) } }
-        ears.onClosed = { [weak self] in if self?.brain.busy == false { self?.leave() }; m.hearing = false; if m.choice != nil { m.wave = false; self?.pet.fit() }; guard let s = self, !s.brain.busy, m.choice == nil, !m.typing else { return }; let empty = m.text.isEmpty; m.wave = false; s.pet.mood("idle"); s.pet.show(empty ? nil : 1.5); s.rest() }
+        ears.onCommand = { [weak self] h in guard let s = self else { return }; s.stirred = Date(); s.unsettled = false; if h.text.isEmpty, s.cut != nil { s.carryOn() } else if h.text.isEmpty { if !s.brain.busy && !s.ears.open { s.pet.mood("idle"); m.text = "I didn't catch that."; s.pet.show(3) } else { s.unheard() } } else { s.heard(h) } }
+        ears.onClosed = { [weak self] in self?.unsettled = false; if self?.brain.busy == false { self?.leave() }; m.hearing = false; if m.choice != nil { m.wave = false; self?.pet.fit() }; guard let s = self, !s.brain.busy, m.choice == nil, !m.typing else { return }; let empty = m.text.isEmpty; m.wave = false; s.pet.mood("idle"); s.pet.show(empty ? nil : 1.5); s.rest() }
         ears.onProblem = { [weak self] t in guard let s = self, !s.brain.busy, m.choice == nil, !m.typing else { return }; m.text = t; s.pet.mood("idle"); s.pet.show(15) }
 
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -132,6 +136,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let i = testArgs.firstIndex(of: "--rehearse") {
             pet.takesKeys = false; pet.onReady = {}; brain.remember = false; Brain.practice = testArgs.contains("--practice"); let act = brain.onTool; brain.onTool = { [weak self] n, i in print(String(format: "step after %.1fs: ", Date().timeIntervalSince(self?.askedAt ?? Date())) + n + " " + Policy.detail(n, i).prefix(90).replacingOccurrences(of: "\n", with: " ")); act(n, i) }; voice.volume = 0; ears.fromFile = true; for w in [pet.win, pet.bubble] as [NSWindow] { w.ignoresMouseEvents = true; w.alphaValue = 0 }; timing = { print($0) }; let t0 = Date(); ears.trace = { print(String(format: "%.1f ", Date().timeIntervalSince(t0)) + $0) }; Hush.shared.trace = { print(String(format: "%.1f ", Date().timeIntervalSince(t0)) + $0) }; let shown = pet.model.$text.sink { print(String(format: "%.1f bubble: ", Date().timeIntervalSince(t0)) + $0.prefix(60)) }; let bars = pet.model.$wave.combineLatest(pet.model.$hearing).removeDuplicates { $0 == $1 }.sink { print(String(format: "%.1f bars: ", Date().timeIntervalSince(t0)) + ($0 || $1 ? "shown\($1 ? " over her words" : "")" : "away")) }; objc_setAssociatedObject(self, "bars", bars, .OBJC_ASSOCIATION_RETAIN); objc_setAssociatedObject(self, "shown", shown, .OBJC_ASSOCIATION_RETAIN); let part = ears.onPartial; ears.onPartial = { print(String(format: "%.1f heard so far: ", Date().timeIntervalSince(t0)) + $0); part($0) }; let got = ears.onCommand; ears.onCommand = { print(String(format: "%.1f heard: ", Date().timeIntervalSince(t0)) + $0.text); got($0) }; let shut = ears.onClosed; ears.onClosed = { print(String(format: "%.1f stopped listening", Date().timeIntervalSince(t0))); shut() }; let say = voice.onStart; voice.onStart = { print(String(format: "%.1f she talks", Date().timeIntervalSince(t0))); say() }; let ended = voice.onEnd; voice.onEnd = { print(String(format: "%.1f she stops", Date().timeIntervalSince(t0))); ended() }; brain.warm(); voice.warm()
             let files = Array(testArgs[(i + 1)...].prefix { !$0.hasPrefix("--") })
+            if let t = ProcessInfo.processInfo.environment["EDITH_NEWS"] { DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.jobs.onNews(t, "Background job 1 ended. " + t, false) } }
             ears.permitted { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 6) { guard let s = self else { return }; s.ears.wakeWanted = true; Checks.play(files, into: s.ears, tail: 14) { DispatchQueue.main.async { s.brain.shutdown(); s.voice.box.close(); exit(0) } } } }
             return
         }
@@ -183,7 +188,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         try? FileManager.default.removeItem(at: Human.typingFlag); Store.tidyLogs(); watchLock(); Human.shared.start(); rest(); brain.freshen(); brain.warm(); Owner.shared.warm()
     }
     // MARK: speaking while the reply is still being written
-    private var timing: (String) -> Void = { Store.log("speed", $0) }, askedAt = Date()
+    private var timing: (String) -> Void = { Store.log("speed", $0) }, askedAt = Date(), soundAt: Date?
     private var skipping = false, cut: (said: String, left: String)?
     /// Someone cut in: stop talking at once and listen, but remember where she was.
     private func interrupted() {
@@ -209,13 +214,29 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if end == 0, c.count > 40, let k = c.firstIndex(of: ","), k > 14 { end = k + 1 }
         if last { end = c.count }
         guard end > said else { return }
-        let piece = String(c[said..<end]); said = end; spokeReply = true
+        let piece = String(c[said..<end]); if brain.tooEarly(piece) { return } // kept for the reply that comes after a look
+        said = end; spokeReply = true
         if told.contains(where: { Manners.same($0, piece) }) { timing("not said again: \(piece.prefix(60))"); return }
         // Once something newer is there to be said, or what she announces is already open, the line is too late.
         timing("says next: \(piece.prefix(120))"); now.append(piece); newest = block; let mine = block, at = Date(), opens = Ears.match(#"\b(open|launch|bring|start)(ing|s)?\b|खोल"#, piece)
         voice.add(piece) { [weak self] in guard let s = self else { return false }; return s.newest == mine && !(opens && s.brain.busy && (s.brain.openedAt ?? .distantPast) > at) }
     }
-    func applicationWillTerminate(_ n: Notification) { brain.shutdown(); voice.box.close() }
+    func applicationWillTerminate(_ n: Notification) { jobs.endAll(); brain.shutdown(); voice.box.close() }
+
+    // MARK: background jobs
+    let jobs = Jobs()
+    private var waitingNews: [(String, Bool)] = [], newsTimer: Timer?
+    /// When somebody last called her or said anything; their words can still be on the way for a moment.
+    private var stirred = Date.distantPast, unsettled = false
+    /// The result of a job is told as soon as nobody is talking and she is doing nothing else.
+    private func bringNews() {
+        guard !waitingNews.isEmpty else { newsTimer?.invalidate(); newsTimer = nil; return }
+        if newsTimer == nil { newsTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.bringNews() } }
+        let m = pet.model
+        guard !brain.busy, brain.guest == nil, !voice.speaking, m.choice == nil, !ears.hearing, !ears.goingOn, part == nil, m.draft.isEmpty, !Mac.locked, Date().timeIntervalSince(repliedAt) > 1.5, Date().timeIntervalSince(stirred) > (unsettled ? 20 : 3) else { return }
+        let (say, ne) = waitingNews.removeFirst(); nepaliNow = ne; timing("job news: \(say.prefix(80))"); Store.log("edith", "(a background job) " + say)
+        m.wave = false; m.hearing = false; m.text = App.friendly(say); pet.mood("done"); pet.show(max(8, Double(say.count) / 11)); rest(); if speak { voice.say(App.friendly(say)) }
+    }
 
     /// An offer of hers must not stay in the way of requests.
     private func fade() { let t = pet.model.choice?.title; DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in guard let s = self, !s.brain.busy, s.pet.model.choice?.title == t else { return }; s.pet.model.choice = nil; s.pet.show(0.1) } }
@@ -249,7 +270,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // Neither yes nor no: her step is dropped, and these words are what counts.
             aside = brain.waiting; turn += 1; m.choice = nil; m.hint = ""; if aside, aloud { listening(); pet.mood("think"); pet.show() }
         }
-        gone = false; request = joined?.whole ?? t; spoken = aloud; m.typing = false; ears.patience = nil; askedAt = Date(); let mine = askedAt; if !aloud || !brain.busy { left = "" }
+        gone = false; request = joined?.whole ?? t; spoken = aloud; m.typing = false; ears.patience = nil; askedAt = Date(); if !brain.busy { soundAt = nil }; let mine = askedAt; if !aloud || !brain.busy { left = "" }
         if !aloud { shy = false; m.text = "Thinking…"; m.busy = true; pet.mood("think"); pet.show() }
         else if !brain.busy { shy = true; if direct { reveal() }; DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in guard let s = self, s.askedAt == mine, s.brain.busy, m.choice == nil else { return }; if s.shy { s.pet.mood("think"); s.pondered = true } else if m.text.isEmpty, !m.wave { s.listening(); s.pet.show() } } }
         else if direct || !m.text.isEmpty { listening(); pet.show() }
@@ -275,6 +296,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static func plain(_ t: String) -> String { t.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " .,!?।")) }
     static let stops: Set = ["stop", "cancel", "stop it", "stop that", "never mind", "nevermind", "be quiet", "roka", "rokka", "rok", "banda gara", "रोक", "रोक्नुस्", "बन्द गर"]
     /// After a goodbye she says nothing more until she is called; a task still running finishes and only shows its result.
+    /// Sentences in a row in the owner's own voice that were for somebody else: many more of those are needed before she stops listening.
+    private var quietTalk = 0
     private var gone = false, others = 0, lastNamed = false, repliedAt = Date.distantPast
     private func farewell() {
         leave(); voice.stop(); gone = true; part = nil; partTimer?.invalidate(); awaiting = false; others = 0; cut = nil; ears.cancel(); timing("goodbye")
@@ -414,7 +437,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ignored = (h.text, h.voice); ignoredAt = Date(); strangers += 1; timing("another voice, ignored: \(Store.hidden(h.text))"); let m = pet.model
         if cut != nil { carryOn(); return false }
         if !brain.busy, m.choice == nil { if part == nil { m.wave = false }; pet.show(0.1)
-            if strangers >= 3, part == nil { strangers = 0; timing("others are talking, back to waiting"); ears.cancel(); pet.mood("idle") } }
+            if strangers >= 3, part == nil, Date().timeIntervalSince(lastMine) > 45 { strangers = 0; timing("others are talking, back to waiting"); ears.cancel(); pet.mood("idle") } }
         return false
     }
     private var listenedAt = Date.distantPast
@@ -563,6 +586,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "mcp__mac__click": return "Clicking “\(s("label").prefix(40))”…"
         case "mcp__mac__type_text": return "Typing…"
         case "mcp__mac__point": return "Showing you…"
+        case Jobs.tool: return ["start": "Starting it in the background…", "watch": "Keeping an eye on it…"][s("do")] ?? "Checking the background jobs…"
         case "mcp__mac__wait_for": return !s("text").isEmpty ? "Watching for “\(s("text").prefix(30))”…" : !s("file").isEmpty ? "Watching for the file…" : "Watching the screen…"
         case Explore.tool: return "Exploring your Mac…"
         case Song.tool: return "Listening to the music…"
@@ -595,6 +619,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if brain.busy || voice.speaking { add("Stop", key: "\u{1b}", [.control, .option]) { [weak self] in self?.stop() } }
         // Only for a few minutes after she ignored somebody who may have been the owner.
         if let i = ignored, Date().timeIntervalSince(ignoredAt) < 600 { add("“\(App.short(i.text))” was me") { [weak self] in Owner.shared.thatWasMe(i.voice); self?.ignored = nil; self?.pet.model.text = "Sorry! I'll know you better next time."; self?.pet.show(4) } }
+        for j in jobs.all { add("Stop job \(j.id): \(App.short(j.title))") { [weak self] in self?.jobs.end(j) } }
         m.addItem(.separator())
         let wake = Store.bool("wake", false); add("Listen for “Hey Dora”", wake) { [weak self] in self?.setWake(!wake) }
         add("Settings…", key: ",") { [weak self] in self?.settings() }

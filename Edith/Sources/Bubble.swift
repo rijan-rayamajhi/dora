@@ -56,10 +56,12 @@ struct BubbleView: View {
     /// What Dora says, with a tail that points at it.
     @ViewBuilder private var speech: some View {
         if !m.text.isEmpty || m.choice != nil || bars {
-            let shape = SpeechShape(target: m.tail, up: m.below)
+            // Beside the wide typing bar a small bubble moves over to Dora, so its tail can point straight at her.
+            let room: CGFloat = m.typing ? 280 : 0, shape = SpeechShape(target: m.tail, up: m.below, room: room)
             card.padding(.horizontal, 16).padding(.vertical, 10).frame(width: wide ? 280 : nil, alignment: .leading).frame(minWidth: 126)
                 .padding(m.below ? .top : .bottom, SpeechShape.tail)
                 .background(night.opacity(0.6), in: shape).glassEffect(.regular, in: shape)
+                .alignmentGuide(HorizontalAlignment.center) { d in d.width / 2 - SpeechShape.shift(m.tail, d.width, room) }
         }
     }
     private var card: some View {
@@ -107,10 +109,14 @@ struct BubbleView: View {
 /// A rounded bubble with a curved tail on the side facing Dora.
 struct SpeechShape: Shape {
     static let tail: CGFloat = 11
-    var target: CGFloat, up: Bool
+    var target: CGFloat, up: Bool, room: CGFloat = 0
+    /// How far a bubble narrower than the row it stands in moves towards her.
+    static func shift(_ target: CGFloat, _ width: CGFloat, _ room: CGFloat) -> CGFloat { let free = max(0, (room - width) / 2); return min(max(target, -free), free) }
+    /// Where the tail is. It always points straight, because a leaning one folds over itself at the rounded corner.
+    static func tail(_ target: CGFloat, _ r: CGRect, _ R: CGFloat, _ half: CGFloat) -> CGFloat { min(max(r.midX + target, r.minX + R + half), max(r.minX + R + half, r.maxX - R - half)) }
     func path(in r: CGRect) -> Path {
         let t = SpeechShape.tail, R = min(20, (r.height - t) / 2), b = CGRect(x: r.minX, y: r.minY + (up ? t : 0), width: r.width, height: r.height - t)
-        let half: CGFloat = 17, tip = min(max(r.midX + target, b.minX + 8), b.maxX - 8), base = min(max(tip, b.minX + R + half), b.maxX - R - half)
+        let half: CGFloat = 17, base = SpeechShape.tail(target - SpeechShape.shift(target, r.width, room), b, R, half), tip = base
         var p = Path()
         p.move(to: CGPoint(x: b.minX + R, y: b.minY))
         if up { p.addLine(to: CGPoint(x: base - half, y: b.minY)); tailTo(&p, base, tip, half, b.minY, r.minY) }

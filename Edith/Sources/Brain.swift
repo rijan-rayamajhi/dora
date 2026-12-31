@@ -58,8 +58,25 @@ final class Brain {
         End each reply with [done], or [waiting] if you asked something. Reply only [ignore] if the words were clearly not for you or make no sense. If they say goodbye, reply [bye] with a few words.
         """
     }
-    /// Opus understands and works better; Sonnet starts about half a second sooner and uses less of the plan.
-    static var model: String { Store.d.string(forKey: "model") ?? "opus" }
+    /// "auto", "opus" or "sonnet". On 57 test requests of 31 December both did equally well; Sonnet starts about half a second sooner.
+    static var model: String {
+        #if TESTS
+        if let m = ProcessInfo.processInfo.environment["EDITH_MODEL"] { return m }
+        #endif
+        return Store.d.string(forKey: "model") ?? "auto"
+    }
+    /// Automatic: Sonnet begins, because it answers sooner and finds things on a picture just as well; Opus takes over when a task turns out hard.
+    static var first: String { model == "auto" ? "sonnet" : model }
+    private(set) var using = ""
+    private func use(_ m: String, _ why: String) {
+        guard Brain.model == "auto", guest == nil, using != m, proc?.isRunning == true else { return }
+        using = m; Store.log("model", "\(m): \(why)"); write(["type": "control_request", "request_id": "model-\(UUID().uuidString)", "request": ["subtype": "set_model", "model": m]])
+    }
+    /// Why this task needs the stronger model, or nil.
+    static func hard(steps: Int, failed: Int, checks: Int, drawing: Bool) -> String? {
+        drawing ? "drawing" : failed >= 2 ? "two steps failed" : checks > 0 ? "the result was not finished" : steps >= 10 ? "a long task" : nil
+    }
+    private func weigh() { if let w = Brain.hard(steps: pace.steps, failed: pace.failed, checks: job.nudges, drawing: Policy.live) { use("opus", w) } }
     static func environment() -> [String: String] {
         var env = ["HOME": Store.home, "USER": NSUserName(), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin", "LANG": "en_US.UTF-8", "TMPDIR": NSTemporaryDirectory()]
         if let c = Store.d.string(forKey: "claudeConfigDir"), FileManager.default.fileExists(atPath: c) { env["CLAUDE_CONFIG_DIR"] = c }
@@ -109,7 +126,7 @@ final class Brain {
         When they narrow or correct what you just did or were doing ("no, not every one, only the last"), that is the new request: do it that way at once and undo your own extra part, without asking whether you understood. If it could still mean two things, take the likelier one and name it in your reply, unless something would be sent, paid or lost for good. \
         Learn how they talk: "one thing" or "so" at the start means more is coming.
         How to act: the way a person would, with the mouse and keyboard in the real app, in front of them. This holds for every app. \
-        A website: open_site, which types the address in a new Safari tab. If you are not sure of an address, use the site's front page, or search. An app: open_app. A file or folder: open_file. \
+        A website: open_site, which types the address in a new Safari tab. If you are not sure of an address, use the site's front page, or search. An app: open_app. A file or folder: open_file. What is already open in front, or was named in your last look, is known: use it, and do not search for it or open it again. To delete a file: open_file with its path and select true, then press_key cmd+delete, both in one message; only if you do not know its exact name, list the folder once first. \
         Inside an app (a note, an event, a song, a mail, a setting): open_app, look, then click, type_text, press_key and scroll. For a new note: open Notes, press cmd+n, type. \
         Send steps whose result you can foresee together in one message, so it goes quickly. \
         Commands and AppleScript are only for what cannot be done on the screen, for doing the same thing to many files, for the volume and dark mode, and for quietly looking something up without changing anything (`mdfind`, `ls`, `find`, `wc`, `grep`, never awk, sed or scripts for that; reading a calendar or the open tabs). \
@@ -121,6 +138,9 @@ final class Brain {
         After clicking or typing, add a look or screenshot in the same message, and compare what you see with what was asked: the right place, the right text once, saved, sent, loaded. A click that went through proves nothing. \
         If a tool says nothing changed, do not repeat it; find another way. After two ways have failed, stop and tell the user what you see. \
         Say "done" only about what you saw. If you could not see it, say so; if one part failed, say which. Before something that can't be taken back, such as sending, check the receiver and the text first. \
+        In the background: work that takes more than about half a minute and needs no mouse or keyboard (researching or comparing on the web, reading many files, writing a longer text into a file) goes to the background tool with start, so the two of you can go on. Put everything it needs into task. \
+        When they want to know when a Claude session in Orca is finished, use background with watch, at once and without looking at the screen first. After you have passed a message on to a session yourself, do not wait there for its result; if they want the result, watch it. \
+        A quick question, one search, or anything on the screen you do yourself. When they ask how a job is going, use status; to change it, add; if they no longer want it, stop. \
         For anything slow use wait_for, never sleep; if it is still not ready, look, and wait again. While it runs, the app shows the step in her bubble, so do not talk about waiting. \
         Hearing: you can hear what this Mac plays. When they ask about a video, song or call that is playing, use listen and tell them what is said; for a sound or video file use hear_file. \
         For a YouTube video of more than about three minutes, first look for its written transcript, which is faster: on its page open "...more" under the video, then "Show transcript", and read it with look; if there is none, listen. If nothing is playing, start the video first. \
@@ -229,10 +249,10 @@ final class Brain {
                     "--permission-prompt-tool", "stdio", "--permission-mode", "manual", "--setting-sources", "",
                     "--settings", Brain.json(["permissions": ["deny": deny, "ask": Brain.judged]]), "--strict-mcp-config",
                     "--mcp-config", Brain.json(["mcpServers": ["mac": ["type": "stdio", "command": Bundle.main.executablePath!, "args": Human.pretend ? ["--hands", "--pretend"] : ["--hands"]] as [String: Any]]]),
-                    "--model", Brain.model, "--fallback-model", Brain.model == "sonnet" ? "haiku" : "sonnet",
+                    "--model", Brain.first, "--fallback-model", Brain.model == "auto" ? "opus" : Brain.model == "sonnet" ? "haiku" : "sonnet",
                     "--tools", "Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch", "--append-system-prompt", prompt()]
         if let g = guest { args = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--effort", "low", "--permission-prompt-tool", "stdio", "--permission-mode", "manual", "--setting-sources", "",
-                                   "--strict-mcp-config", "--no-session-persistence", "--tools", "", "--model", Brain.model, "--fallback-model", Brain.model == "sonnet" ? "haiku" : "sonnet", "--system-prompt", guestPrompt(g)] }
+                                   "--strict-mcp-config", "--no-session-persistence", "--tools", "", "--model", Brain.first, "--fallback-model", Brain.first == "sonnet" ? "haiku" : "sonnet", "--system-prompt", guestPrompt(g)] }
         if resume, guest == nil, let s = session { args += ["--resume", s] }
         p.arguments = args; p.standardInput = i; p.standardOutput = o; p.standardError = e
         o.fileHandleForReading.readabilityHandler = { [weak self] h in
@@ -245,7 +265,7 @@ final class Brain {
         }
         p.terminationHandler = { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { if self?.epoch == mine { self?.ended(resumed: resume) } } }
         do { try p.run() } catch { return false }
-        proc = p; input = i.fileHandleForWriting
+        proc = p; input = i.fileHandleForWriting; using = Brain.first
         signal(SIGPIPE, SIG_IGN)
         return true
     }
@@ -255,7 +275,7 @@ final class Brain {
     private var last: String?, words = ""
     // MARK: starting fresh
     /// How much Claude reads again with every message. A long day makes that slow and uses up the plan.
-    private var size: Int { get { Store.d.object(forKey: "context") as? Int ?? (session == nil ? 0 : .max) } set { Store.d.set(newValue, forKey: "context") } }
+    private(set) var size: Int { get { Store.d.object(forKey: "context") as? Int ?? (session == nil ? 0 : .max) } set { Store.d.set(newValue, forKey: "context") } }
     private var talked: Date { get { Store.d.object(forKey: "talked") as? Date ?? .distantPast } set { Store.d.set(newValue, forKey: "talked") } }
     static func stale(_ size: Int, quiet: Double, waiting: Bool) -> Bool {
         if waiting, quiet < 900 { return false }
@@ -273,14 +293,16 @@ final class Brain {
     func send(_ text: String, wish: String? = nil) {
         // "Yes" to her own question counts as asking for what the question said.
         let q = !busy && Manners.answer(wish ?? text) == true ? question : ""
-        Policy.hears(wish ?? text); Policy.wish = (busy ? Policy.wish + ". " : "") + (wish ?? text) + (q.isEmpty ? "" : ". " + q); if !busy { began = Date(); job = Job(windows: Windows.list(all: true)); running = [:]; labels = [:]; step = nil; asked = false; touched = false; cameIn = [:]; stepOf = [:]; refused = []; aside = []; unread = []; blind = false; message = nil; openedAt = nil } else { interject() }
+        Policy.hears(wish ?? text); Policy.wish = (busy ? Policy.wish + ". " : "") + (wish ?? text) + (q.isEmpty ? "" : ". " + q); if !busy { began = Date(); job = Job(windows: Windows.list(all: true)); running = [:]; labels = [:]; step = nil; asked = false; touched = false; cameIn = [:]; stepOf = [:]; refused = []; aside = []; unread = []; blind = false; message = nil; openedAt = nil; checked = false; pace = Pace() } else { interject() }
         if proc?.isRunning != true {
             guard start(resume: remember && guest == nil && session != nil) else { onDone("I can't find Claude Code on this Mac.", true); return }
         }
         if !busy { words = wish ?? text }; Policy.learnLinks(wish ?? text); Policy.learnSpoken(wish ?? text)
+        if !busy { if Policy.live { use("opus", "drawing") } else { use(Brain.first, "a new request") } }
         stopping = false; pending += 1; last = text; Store.logLater(text); if remember, guest == nil { talked = Date() }
-        write(["type": "user", "message": ["role": "user", "content": guest == nil ? text + "\n(now: \(Date().formatted(date: .complete, time: .shortened)))" : text]])
+        write(["type": "user", "message": ["role": "user", "content": guest == nil ? text + told() + "\n(now: \(Date().formatted(date: .complete, time: .shortened)))" : text]])
     }
+    private func told() -> String { defer { news = [] }; return news.isEmpty ? "" : "\n(From the Dora app, not from the user, for you to know: " + news.suffix(4).joined(separator: "\n") + ")" }
     /// Something has been changed for the current request, so it can't simply be started over.
     private(set) var touched = false
     private var joining: (text: String, wish: String)?
@@ -335,7 +357,7 @@ final class Brain {
         let open = asks, wait = held; asks = []; held = []; asked = true
         for a in open {
             if let g = stepOf[a.id] { aside.insert(g) }
-            respond(a.id, ["behavior": "deny", "message": "This step was NOT done. The app asked the user about it (“\(a.title)?”) and they answered neither yes nor no, but said this: \(text)\nThese are the user's own words, heard while the question was open. If they correct this step, do it their way. If they ask for something else, do that, and then this step too if it is still wanted. If the words were not meant for you, just call the same step again. Whenever this step is still needed, call it again and the app will ask again; never treat these words as a yes to it."])
+            respond(a.id, ["behavior": "deny", "message": "This step was NOT done. The app asked the user about it (“\(a.title)?”) and they answered neither yes nor no, but said this: \(text)\nThese are the user's own words, heard while the question was open. If they correct this step, do it their way. If they ask for something else, do that, and then this step too if it is still wanted. If they point out a mistake of yours, write it down first. If the words were not meant for you, just call the same step again. Whenever this step is still needed, call it again and the app will ask again; never treat these words as a yes to it."])
         }
         for h in wait { respond(h.id, ["behavior": "deny", "message": Brain.setAside]) }
     }
@@ -349,6 +371,7 @@ final class Brain {
     /// When something was last opened for this request.
     private(set) var openedAt: Date?
     private func interject() {
+        checked = false
         if let m = message, writingNow || !running.isEmpty { unread.insert(m) } else { blind = true } // Claude is just reading the last result; the message that comes back does not know the words either
         Hands.wake()
     }
@@ -370,6 +393,7 @@ final class Brain {
         switch Policy.decide(tool, inp) {
         case .allow:
             Policy.did(tool, inp); track(tool, inp); var i = inp
+            if tool == Jobs.tool { i["told"] = onJob(inp) }
             if tool == "mcp__mac__close_windows" { watch(); i["mine"] = job.mine } // she can only close what this task opened
             let ready = i; whenFree(tool, ready) { [weak self] in self?.respond(id, ["behavior": "allow", "updatedInput": self?.stamped(tool, ready) ?? ready]) }
         case .deny(let why): respond(id, ["behavior": "deny", "message": why])
@@ -449,8 +473,26 @@ final class Brain {
     private(set) var step: (tool: String, since: Date)?
     private var running: [String: (tool: String, since: Date, command: String)] = [:]
     /// What she says is held back while something is still missing, so "done" is never said too early.
-    var holding: Bool { busy && pending == 1 && !stopping && refused.isEmpty && job.missing != nil }
+    var holding: Bool { busy && pending == 1 && !stopping && (checked || refused.isEmpty && missing != nil) }
+    /// The app has asked for the final reply again. Until it comes, everything Claude writes may be that reply already, so none of it is spoken.
+    private(set) var checked = false
+    private var lookedAt = Date.distantPast
+    /// They asked what is on the screen or playing right now, and nobody has looked yet for this request or just before it.
+    var unseen: Bool { !Brain.practice && guest == nil && Manners.asksNow(words) && !job.looked && Date().timeIntervalSince(lookedAt) > 20 }
+    private var missing: String? { Brain.missing(job, unseen: unseen) }
+    static func missing(_ j: Job, unseen: Bool) -> String? {
+        let a = [j.missing, unseen && j.nudges < 1 ? "They asked about something on the screen or playing now, and you have not looked. Look first, and answer only from what you see; if it is still loading or not playing, say so." : nil].compactMap { $0 }
+        return a.isEmpty ? nil : a.joined(separator: " ")
+    }
+    /// A sentence that already claims an answer before she has looked. Saying what she is about to do is fine.
+    func tooEarly(_ t: String) -> Bool { busy && unseen && !Manners.announces(t) }
+    /// Where the time of this request went.
+    struct Pace { var sent = Date(), words: Date?, steps = 0, looks = 0, failed = 0, hands = 0.0, since: Date? }
+    private(set) var pace = Pace()
     var onCheck: () -> Void = {}
+    var onJob: ([String: Any]) -> String = { _ in "Not available here." }
+    /// What background jobs brought in since the last message. Claude reads it with the owner's next words.
+    var news: [String] = []
     /// Where to draw the ring, once the tools have found the exact place.
     var onPoint: (CGRect, String) -> Void = { _, _ in }
     private var labels: [String: String] = [:]
@@ -474,7 +516,8 @@ final class Brain {
         if let group, refused.contains(group) { respond(id, ["behavior": "deny", "message": "Not done, because the user said no to the step before it."]); return }
         if let group, unread.contains(group) { Store.log("held", tool); respond(id, ["behavior": "deny", "message": Brain.newWords]); return }
         if let group, aside.contains(group) { respond(id, ["behavior": "deny", "message": Brain.setAside]); return }
-        judge(id, tool, inp)
+        var i = inp; if tool == "mcp__mac__open_site", let a = inp["address"] as? String { i["address"] = Policy.single(a) }
+        judge(id, tool, i)
     }
     private func handle(_ m: [String: Any]) {
         if ["system", "stream_event", "assistant", "control_request"].contains(m["type"] as? String ?? "") { settle?.invalidate() }
@@ -487,17 +530,17 @@ final class Brain {
             case "message_stop": writingNow = false
             case "content_block_start":
                 let old = message.map(unread.contains) ?? false
-                if !old, (e["content_block"] as? [String: Any])?["type"] as? String == "tool_use", !writing.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { onLead(writing) }
+                if !old, (e["content_block"] as? [String: Any])?["type"] as? String == "tool_use", !writing.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !checked { onLead(writing) }
                 writing = ""; if !old { onBlock() }
             default: break
             }
-            if let d = e["delta"] as? [String: Any], d["type"] as? String == "text_delta", let t = d["text"] as? String { writing += t; onStream(writing) }
+            if let d = e["delta"] as? [String: Any], d["type"] as? String == "text_delta", let t = d["text"] as? String { if pace.words == nil { pace.words = Date() }; writing += t; onStream(writing) }
         case "assistant":
             guard !stopping, m["parent_tool_use_id"] is NSNull || m["parent_tool_use_id"] == nil else { return }
             if let u = (m["message"] as? [String: Any])?["usage"] as? [String: Any], remember, guest == nil { size = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"].reduce(0) { $0 + (u[$1] as? Int ?? 0) } }
             for c in (m["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? [] {
                 if c["type"] as? String == "text", let t = c["text"] as? String { let s = Brain.untag(t).0; if !s.isEmpty { onText(s) } }
-                if c["type"] as? String == "tool_use", let n = c["name"] as? String { if let u = c["id"] as? String { if n == "mcp__mac__point" { labels[u] = String(((c["input"] as? [String: Any])?["say"] as? String ?? "").prefix(40)) }; running[u] = (n, Date(), (c["input"] as? [String: Any])?["command"] as? String ?? ""); step = running.values.min { $0.since < $1.since }.map { ($0.tool, $0.since) } }; if let u = c["id"] as? String, let g = (m["message"] as? [String: Any])?["id"] as? String { cameIn[u] = g };  let i = c["input"] as? [String: Any] ?? [:]; Store.log("does", "\(n): \(Policy.detail(n, i))"); if n == "mcp__mac__forget" { forgot = true }; onTool(n, i) }
+                if c["type"] as? String == "tool_use", let n = c["name"] as? String { pace.steps += 1; if n == "mcp__mac__screenshot" { pace.looks += 1 }; if running.isEmpty { pace.since = Date() }; if let u = c["id"] as? String { if n == "mcp__mac__point" { labels[u] = String(((c["input"] as? [String: Any])?["say"] as? String ?? "").prefix(40)) }; running[u] = (n, Date(), (c["input"] as? [String: Any])?["command"] as? String ?? ""); step = running.values.min { $0.since < $1.since }.map { ($0.tool, $0.since) } }; if let u = c["id"] as? String, let g = (m["message"] as? [String: Any])?["id"] as? String { cameIn[u] = g };  let i = c["input"] as? [String: Any] ?? [:]; Store.log("does", "\(n): \(Policy.detail(n, i))"); if n == "mcp__mac__forget" { forgot = true }; onTool(n, i) }
             }
         case "control_request":
             guard let id = m["request_id"] as? String, let r = m["request"] as? [String: Any] else { return }
@@ -511,13 +554,15 @@ final class Brain {
         case "control_cancel_request":
             if let id = m["request_id"] as? String { if !asks.contains(where: { $0.id == id }), !held.contains(where: { $0.id == id }) { gone.insert(id) }; let first = asks.first?.id == id; asks.removeAll { $0.id == id }; held.removeAll { $0.id == id }; if first { onAskGone(); let wait = held; held = []; for h in wait { judge(h.id, h.tool, h.input) } } }
         case "user":
-            for c in (m["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? [] { if let u = c["tool_use_id"] as? String { if let l = labels.removeValue(forKey: u), let r = Brain.ring(c["content"]) { onPoint(r, l) }; if let r = running[u] { if r.tool == Song.tool { onSong(c["content"] as? String ?? (c["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: "\n") ?? "") }; if c["is_error"] as? Bool != true { job.saw(r.tool, r.command); if r.tool.hasPrefix("mcp__mac__open_") { openedAt = Date() } }; if r.tool == "Bash" { Policy.went(r.command) }; if r.tool == "WebSearch" { Policy.learnLinks((c["content"] as? String) ?? Brain.json(c["content"] ?? [])) } }; running[u] = nil } }
+            for c in (m["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? [] { if let u = c["tool_use_id"] as? String { if let l = labels.removeValue(forKey: u), let r = Brain.ring(c["content"]) { onPoint(r, l) }; if let r = running[u] { if r.tool == Song.tool { onSong(c["content"] as? String ?? (c["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: "\n") ?? "") }; if c["is_error"] as? Bool == true { pace.failed += 1 } else { job.saw(r.tool, r.command); if job.looked { lookedAt = Date() }; if r.tool.hasPrefix("mcp__mac__open_") { openedAt = Date() } }; if r.tool == "Bash" { Policy.went(r.command) }; if r.tool == "WebSearch" { Policy.learnLinks((c["content"] as? String) ?? Brain.json(c["content"] ?? [])) } }; running[u] = nil } }
+            weigh()
+            if running.isEmpty, let t = pace.since { pace.hands += Date().timeIntervalSince(t); pace.since = nil }
             step = running.values.min { $0.since < $1.since }.map { ($0.tool, $0.since) }; if !stopping { watch() }
         case "result":
             running = [:]; step = nil
             let bad = m["is_error"] as? Bool ?? false, (text, how) = Brain.untag(m["result"] as? String ?? ""); outcome = how; raw = m["result"] as? String ?? ""
-            if !stopping, !bad, how == .done || how == .quiet, holding, let left = job.missing {
-                job.nudges += 1; Store.log("check", left); onCheck()
+            if !stopping, !bad, how == .done || how == .quiet, holding, let left = missing {
+                job.nudges += 1; checked = true; weigh(); Store.log("check", left); onCheck()
                 write(["type": "user", "message": ["role": "user", "content": "(From the Dora app, not from the user. Your reply was not spoken yet. \(left) Then give your whole final reply again, truthfully; do not mention this check.)"]]); return
             }
             if how != .ignore { question = Brain.lastQuestion(text) }

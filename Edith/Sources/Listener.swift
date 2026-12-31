@@ -147,8 +147,14 @@ final class Scribe {
     /// The first sentence after a rest would take over a second, so it wakes up while they are still talking.
     func poke() { guard warm(), Date().timeIntervalSince(usedAt) > 20 else { return }; send([Float](repeating: 0, count: 16000)) { _, _ in } }
     /// Always answers, with nil when it takes too long or cannot work. The number says how sure it is that the speaker has finished; -1 is unknown.
-    func write(_ x: [Float], _ then: @escaping (String?, Double) -> Void) {
-        let s = Scribe.trimmed(x); guard s.count > 3200, warm() else { then(nil, -1); return }; send(s, then)
+    /// `other` is the same sentence from the other microphone, used when there is too little voice in the first.
+    func write(_ x: [Float], or other: [Float] = [], _ then: @escaping (String?, Double) -> Void) {
+        let s = Scribe.voice(x, or: other); guard s.count > 3200, warm() else { then(nil, -1); return }; send(s, then)
+    }
+    static func voice(_ x: [Float], or other: [Float]) -> [Float] { let s = trimmed(x); return louder(s.count > 3200 ? s : trimmed(other)) }
+    /// The untouched microphone is much quieter than the echo-cancelled one, which macOS turns up by itself.
+    static func louder(_ x: [Float]) -> [Float] {
+        let top = x.reduce(0) { max($0, abs($1)) }; guard top > 0, top < 0.1 else { return x }; let k = min(50, 0.3 / top); return x.map { $0 * k }
     }
     private func send(_ s: [Float], _ then: @escaping (String?, Double) -> Void) {
         guard let to = input else { then(nil, -1); return }; usedAt = Date()
@@ -159,7 +165,9 @@ final class Scribe {
     /// Without the silence before and after, so it is quick and has nothing to make words from.
     static func trimmed(_ x: [Float]) -> [Float] {
         let n = 1600; guard x.count > n else { return x }
-        let e = stride(from: 0, to: x.count - n + 1, by: n).map { i -> Float in var s: Float = 0; for v in x[i..<(i + n)] { s += v * v }; return sqrt(s / Float(n)) }, line = max(0.002, (e.max() ?? 0) * 0.06)
+        let e = stride(from: 0, to: x.count - n + 1, by: n).map { i -> Float in var s: Float = 0; for v in x[i..<(i + n)] { s += v * v }; return sqrt(s / Float(n)) }
+        // Measured against the room, not a fixed number: a quiet microphone is not silence.
+        let room = e.sorted()[e.count / 20], line = max(0.0002, (e.max() ?? 0) * 0.06, min(0.002, room * 2.5))
         guard let a = e.firstIndex(where: { $0 > line }), let z = e.lastIndex(where: { $0 > line }) else { return [] }
         return Array(x[max(0, (a - 5) * n)..<min(x.count, (z + 9) * n)]) // the length of the silence tells whether they have finished
     }

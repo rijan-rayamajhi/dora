@@ -95,6 +95,13 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
     static let quick = ["Can I do this?", "यो गरौं?"]
     private static func kept(_ t: String) -> URL { let d = Store.dir.appendingPathComponent("voice"); try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true); return d.appendingPathComponent("\(chosen)-\(version)-\(quick.firstIndex(of: t) ?? 99).pcm") }
     static let version = 4
+    /// How carefully the first sentence is made: fewer steps sound sooner and rougher.
+    static var opening: Int {
+        #if TESTS
+        if let n = ProcessInfo.processInfo.environment["EDITH_STEPS"].flatMap(Int.init) { return n }
+        #endif
+        return 12
+    }
     private var cutShort = false
     private var fetching: [Int: String] = [:]
     func warm() { if box.warm() { prepare() } }
@@ -134,7 +141,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
             text += p + " "; speaking = true; pending[next] = p
             if spoken == p, Voice.quick.contains(p), let d = try? Data(contentsOf: Voice.kept(p)), !d.isEmpty { items.append((next, d)); next += 1; continue }
             // The first sentence is made quickly; later ones are made better while it plays.
-            guard box.make(next, spoken, voice: Voice.chosen, steps: items.isEmpty && queued == 0 ? 12 : 24, feeling: feeling) else { items = []; backup(); return }
+            guard box.make(next, spoken, voice: Voice.chosen, steps: items.isEmpty && queued == 0 ? Voice.opening : 24, feeling: feeling) else { items = []; backup(); return }
             items.append((next, nil)); next += 1
           }
         }

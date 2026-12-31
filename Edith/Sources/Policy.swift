@@ -38,9 +38,9 @@ enum Policy {
             let f = input["files"] as? [String] ?? []; if !f.allSatisfy({ pathOK($0) && reach($0) }) { return .ask("Listen to \(f.count == 1 ? short(f[0]) : "\(f.count) files")") }
             return s("live").isEmpty || hearing(wish) ? .allow : .ask("Listen to what your Mac is playing")
         case "mcp__mac__look", "mcp__mac__list_apps", "mcp__mac__screenshot", "mcp__mac__scroll", "mcp__mac__open_app", "mcp__mac__plan", "mcp__mac__wait_for", "mcp__mac__point", "mcp__mac__move_mouse", "mcp__mac__close_windows",
-             "mcp__mac__remember", "mcp__mac__learn_word", "mcp__mac__save_routine", "mcp__mac__profile", "mcp__mac__forget", "mcp__mac__talk_to_guest", "mcp__mac__open_setup": return .allow
+             "mcp__mac__remember", "mcp__mac__learn_word", "mcp__mac__save_routine", "mcp__mac__profile", "mcp__mac__forget", "mcp__mac__talk_to_guest", "mcp__mac__open_setup", Jobs.tool: return .allow
         case "mcp__mac__click":
-            let l = s("label"); return labelOK(l) || wished(l) || harmlessOK(l) || songOK(l) ? .allow : .ask((l.isEmpty ? "Click an unnamed button" : "Click “\(l.prefix(80))”") + place())
+            let l = s("label"); return labelOK(l) || wished(l) || harmlessOK(l) || songOK(l) || (!inSettings() && stepOK(l)) ? .allow : .ask((l.isEmpty ? "Click an unnamed button" : "Click “\(l.prefix(80))”") + place())
         case "mcp__mac__click_at":
             // Hands also checks what is really under that point.
             let w = s("what"); return pointOK(w) && !inSettings() ? .allow : .ask("Click “\(w.prefix(80))”" + place())
@@ -58,9 +58,11 @@ enum Policy {
         case "mcp__mac__type_text":
             let t = s("text"); if !t.contains(where: \.isNewline) { return .allow }
             if strayLink(typed + t) { return visit(typed + t) }
-            return t.filter(\.isNewline).count == 1 && t.last!.isNewline && returnOK() || noting(front()) ? .allow : .ask("Type “\(brief(t))” and press Return" + place())
+            return t.filter(\.isNewline).count == 1 && t.last!.isNewline && (returnOK() && !(front().terminal && command(typed + t))) || noting(front()) || (front().terminal && !unsure && t.filter(\.isNewline).count == 1 && t.last!.isNewline && message(typed + t)) ? .allow : .ask("Type “\(brief(t))” and press Return" + place())
         case "mcp__mac__press_key":
             let k = chord(s("key"))
+            // Escape in Orca or a terminal does not close a menu there: it stops the Claude session that is working.
+            if k == "escape", front().terminal, !wantsStop() { return .deny("Not pressed. In Orca and terminals Escape stops the session that is working there. To close a menu, click an empty part of the window or the menu's own button again. Press Escape only when the user has asked to stop or cancel something there.") }
             // Moving the cursor and selecting text change nothing. Cmd+Down alone opens things in Finder, so it is not here.
             if keys.contains(k) || match(k, "^(cmd\\+,|cmd\\+ctrl\\+f|cmd\\+shift\\+g)$|^((cmd|option)\\+)?shift\\+(up|down|left|right|home|end)$|^option\\+(up|down|left|right)$|^cmd\\+(left|right)$") { return .allow }
             let f = front()
@@ -73,12 +75,16 @@ enum Policy {
             if pages.contains(f.bundle), ["cmd+shift+l", "cmd+shift+u", "cmd+b", "cmd+i", "cmd+u", "cmd+shift+h", "cmd+shift+j", "cmd+shift+b"].contains(k) { return .allow } // checklist, bold, heading and so on
             if ["return", "enter"].contains(k) {
                 if strayLink(typed) { return visit(typed) }
+                if f.terminal, command(typed), typed != "claude", !bash(typed) { return .ask("Press Return" + place() + ", after typing “\(brief(typed))”") }
+                if f.terminal, !unsure, message(typed) { return .allow }
                 if returnOK() || writing(f) || (f.role != "AXTextArea" && labelOK(f.button)) || (f.terminal && !unsure && (typed == "claude" || bash(typed))) { return .allow }
                 return .ask("Press Return" + place() + (typed.isEmpty ? "" : ", after typing “\(brief(typed))”"))
             }
             // Backspace in a text box only edits text; in a mail or photo list it would delete the item.
             if ["delete", "backspace"].contains(k), ["AXTextField", "AXTextArea", "AXComboBox"].contains(f.role) { return .allow }
             if ["cmd+v", "cmd+s"].contains(k), !f.terminal, !f.bundle.isEmpty { return .allow }
+            if closing(k, f) { return .allow }
+            if k == "cmd+delete" || k == "cmd+backspace", !chosen.isEmpty, f.bundle.isEmpty || f.bundle == "com.apple.finder" { return .ask("Move “\(chosen.prefix(80))” to the Trash") }
             return .ask("Press \(s("key"))" + place())
         default: return .ask("Use \(tool)")
         }
@@ -92,6 +98,18 @@ enum Policy {
     private static var liveAt = Date.distantPast
     static let artWords = #"\b(draw|drawing|sketch|sketching|doodle|doodling|paint|scribble|portrait)\b|चित्र|स्केच|कोर(ेर|्नु|्न|ी|\s|$)|(ड्र|ड्रअ|ड्रव)\s*(गर|गरि)|\b(chitra|kora)\b"#
     static let fileWords = #"\b(html|svg|s ?v ?g|png|jpe?g|gif|pdf|web ?(page|site)|files?|wallpaper|logo|icon|poster|diagram|chart|graph|code|app|script|document|spreadsheet|slides?|presentation)\b"#
+    /// They asked for something to be stopped; "don't stop it" is the opposite.
+    static func wantsStop() -> Bool {
+        let w = wish.replacingOccurrences(of: #"\b(no|not|never|without|don.?t|do not)\b[^.!?]{0,40}"#, with: " ", options: [.regularExpression, .caseInsensitive])
+        return match(w, #"\b(stop|cancel|interrupt|abort|halt|escape|esc|roka|rokdeu)\b|रोक"#)
+    }
+    /// One video, not the endless mix around it, unless they asked for more than one.
+    static func single(_ address: String) -> String {
+        guard match(address, #"(youtube\.com/watch\?|youtu\.be/)"#), !match(wish, #"\b(mix|mixes|playlists?|list|radio|album|all (the|of|my)|more songs|songs)\b|प्लेलिस्ट|मिक्स"#) else { return address }
+        guard var c = URLComponents(string: address), let q = c.queryItems, c.host?.contains("youtu.be") == true || q.contains(where: { $0.name == "v" }) else { return address }
+        let left = q.filter { !["list", "start_radio", "index", "pp"].contains($0.name) }; guard left.count < q.count else { return address }
+        c.queryItems = left.isEmpty ? nil : left; return c.string ?? address
+    }
     static func hears(_ w: String, now: Date = Date()) {
         // "Not a file", "no HTML" is the opposite of asking for one.
         let asked = w.replacingOccurrences(of: #"\b(no|not|never|without|don.?t|do not|instead of|rather than|stop)\b[^.!?]{0,60}"#, with: " ", options: [.regularExpression, .caseInsensitive])
@@ -108,11 +126,51 @@ enum Policy {
     private static var refused: Bool { match(wish, #"\b(don.?t|do not|not|never|without|nagara|hoina)\b"#) }
     /// "Send it" is already a yes to pressing Send. Deleting, paying, installing and signing in are always asked.
     static func wished(_ label: String) -> Bool {
-        let same = ["send": #"\b(send|respond|reply (to|with|back|him|her|them))"#, "share": #"\b(shar|send|link)"#, "accept": #"\baccept"#]
+        let same = ["send": #"\b(send|respond|reply (to|with|back|him|her|them)|pathau|pathai)|पठा|भेज"#, "share": #"\b(shar|send|link|pathau|pathai)|पठा|भेज|सेयर"#, "accept": #"\baccept"#]
         let stems = ["send", "repl", "post", "publish", "tweet", "submit", "share", "subscri", "unsubscri", "accept"].filter { match(label, "\\b" + $0) }
         guard !stems.isEmpty, !refused, stems.allSatisfy({ match(wish, same[$0] ?? "\\b" + $0) }) else { return false }
         if stems.contains("accept"), match(label, #"\b(terms|licen[sc]e|agreement|polic|cookie|permission|invit|call|pay|offer)"#) { return false }
         return labelOK(label.replacingOccurrences(of: #"\b(send|repl|post|publish|tweet|submit|share|subscri|unsubscri|accept)\w*"#, with: "x", options: [.regularExpression, .caseInsensitive]))
+    }
+    // MARK: an order is already the yes
+    /// Words typed for a Claude session in Orca. Told to pass something on, start or continue it, she presses Return without asking again.
+    /// Asked all the same: shell commands, a bare "yes" or "1" (that may answer a permission question there), and anything about deleting, publishing, paying or passwords that the owner did not say.
+    static func message(_ t: String) -> Bool {
+        let x = t.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard x.split(whereSeparator: \.isWhitespace).count >= 2, !match(x, #"^[/!#$~&|<>]"#), !command(x) else { return false }
+        if match(wish, #"\b(don.?t|do not|never|not)\s+(\w+\s+){0,2}(send|press|submit|type|start|tell|ask|write|give|forward|continue|do (it|that|this))\b|नपठा|नभन|नगर"#) { return false }
+        guard match(wish, #"\b(let.?s|go (ahead|with|on)|start|begin|continue|carry on|proceed|build|make|fix|change|implement|improve|rename|rebrand|tell|ask|give|gave|send|say|write|put|add|mention|forward(ed)?|pass|type|reply|answer|want you to|let \w+ know)\b|भन|सोध|पठा|लेख|गर|सुरु|थप|बनाउ|\b(bhana|sodha|pathau|lekha|gara|suru)\b"#) else { return false }
+        // "Please don't publish anything" is no order to publish.
+        let said = x.replacingOccurrences(of: #"\b(no|not|never|without|don.?t|do not|nothing)\b[^.!?;:]{0,60}"#, with: " ", options: [.regularExpression, .caseInsensitive])
+        return [#"\b(delet|eras|wip(e|ing)|trash)"#, #"\b(push|publish|deploy|releas)|\bput .{0,40}\bonline\b"#, #"\b(pay|buy|purchas|order(ing)? )"#, #"\b(password|passcode|secret|token|api key|credential)"#, #"\breset --hard|\bforce.?push|--force"#].allSatisfy { !match(said, $0) || match(wish, $0) }
+    }
+    /// Would a shell run this? A sentence such as "make the button blue" is none, "make clean" is.
+    static func command(_ t: String) -> Bool {
+        let hard: Set = ["rm", "mv", "cp", "dd", "sudo", "su", "kill", "killall", "pkill", "chmod", "chown", "curl", "wget", "ssh", "scp", "git", "gh", "npm", "npx", "yarn", "pnpm", "brew", "pip", "pip3", "sh", "bash", "zsh", "python", "python3", "node", "ruby", "perl", "osascript", "diskutil", "launchctl", "defaults", "docker", "kubectl", "rsync", "eval", "exec", "source", "export", "tar", "security", "crontab", "shutdown", "reboot", "halt", "cd", "claude"]
+        func first(_ s: Substring) -> String { s.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? "" }
+        let parts = t.split { ";|&`(\n".contains($0) }; guard let a = parts.first.map(first)?.lowercased() else { return false }
+        if hard.contains(a) || parts.dropFirst().contains(where: { hard.contains(first($0)) }) { return true }
+        guard match(a, "^[a-z0-9_.+-]+$"), ["/bin/", "/usr/bin/", "/sbin/", "/usr/sbin/", "/opt/homebrew/bin/", "/usr/local/bin/"].contains(where: { FileManager.default.isExecutableFile(atPath: $0 + a) }) else { return a.hasPrefix("./") || a.hasPrefix("~/") }
+        let w = t.split(whereSeparator: \.isWhitespace); return w.count < 4 || w.dropFirst().contains { match(String($0), #"^[-~/]|[*<>|=$`&]"#) }
+    }
+    /// "Close it", "clean up": macOS itself still asks about anything unsaved. Closing one tab never quits the whole browser.
+    static func closing(_ k: String, _ f: Front) -> Bool {
+        guard ["cmd+w", "cmd+q"].contains(k), !f.terminal, !f.bundle.isEmpty, !refused, match(wish, #"clos(e|ing)|\b(quit|exit|shut|clean(ed|ing)? ?up|turn (it |this |that )?off|put away|banda|hatau)\b|हटा|बन्द"#) else { return false }
+        return !(k == "cmd+q" && browsers.contains(f.bundle) && match(wish, #"\b(tabs?|windows?|pages?|sites?|website|video)\b"#))
+    }
+    /// Buttons that only lead on or back, and signing in when that was asked for.
+    static func stepOK(_ l: String) -> Bool {
+        let x = l.trimmingCharacters(in: .whitespacesAndNewlines)
+        if match(x, #"^(go )?back to (the )?(log ?in|sign ?in|home|main|start|search|results|list|previous|dashboard|menu)( page)?$"#) || match(x, #"^((ok|okay),? )?(i understand|got it)[.!]?$"#) { return true }
+        if match(x, #"^(log ?in|sign ?in)$"#) { return !refused && match(wish, #"\b(log(ging)? ?in|sign(ing)? ?in|regist\w+)\b"#) }
+        if match(x, #"^(continue|proceed)( \w+){1,6}$|\bto continue \w+$"#), !match(x, #"\bwith\b"#) { return labelOK(x.replacingOccurrences(of: #"\b(continue|proceed)\b"#, with: "x", options: [.regularExpression, .caseInsensitive])) }
+        return devanagari(x)
+    }
+    private static func devanagariRisk(_ t: String) -> Bool { let odd = t.unicodeScalars.filter { $0.properties.isAlphabetic && !$0.isASCII }; return !odd.isEmpty && (!odd.allSatisfy { (0x0900...0x097F).contains($0.value) } || match(t, #"भुक्तानी|भुगतान|तिर्नु|रकम|शुल्क|पेश|बुझाउ|स्वीकार|सहमत|मेट|हटा"#)) }
+    /// A Nepali label is judged by its own words, instead of being asked about just because it is Nepali.
+    private static func devanagari(_ l: String) -> Bool {
+        let odd = l.unicodeScalars.filter { $0.properties.isAlphabetic && !$0.isASCII }
+        return !odd.isEmpty && odd.allSatisfy { (0x0900...0x097F).contains($0.value) } && !match(l, #"मेट|मिटा|हटा|खरिद|खरीद|किन्|भुक्तानी|भुगतान|तिर्|रकम|सदस्य|सब्स|पठा|भेज|इन्स्टल|इंस्टॉल|डिलिट|डिलीट|अनुमति|खाता|साइन|हस्ताक्षर|लग ?इन|लॉग|पोस्ट|सेयर|शेयर|प्रकाशि|पेश|बुझाउ|जमा|सबमिट|स्वीकार|सहमत|मन्जुर|पुष्टि|रद्द|बन्द|अपडेट|रिसेट|अर्डर|ऑर्डर|बुक|ठीक|हुन्छ|जारी|दर्ता गर"#) && labelOK(String(String.UnicodeScalarView(l.unicodeScalars.filter { $0.isASCII })) + " x")
     }
     /// Playing, pausing, skipping: asking for it is already the yes.
     static func mediaWish() -> Bool { match(wish, #"\b(play\w*|paus\w*|resume|music|songs?|tracks?|playlist|album|video|movie|youtube|spotify|podcast|skip|next (one|song|track|video)|previous|mute|unmute|volume|louder|quieter|rewind|full ?screen|git|geet|gana|gaana|baja\w*|roka?|roki\w*)\b|गीत|गाना|गाने|बजा|रोक|भिडियो|संगीत|म्युजिक|अर्को"#) }
@@ -139,14 +197,14 @@ enum Policy {
     /// in the explanation after it only words for real harm count. Hands also reads the real button under the point.
     static func binned(_ t: String) -> Bool { match(t, #"\b(trash|rubbish|recycle bin|bin)\b|^bin$"#) }
     static func pointOK(_ w: String) -> Bool {
-        if labelOK(w) || wished(w) || songOK(w) { return true }
+        if labelOK(w) || wished(w) || songOK(w) || stepOK(w) { return true }
         let cut = w.range(of: #"\s*[,;(]\s*|\s+(to|for|on|in|at|so|which|that)\s+"#, options: [.regularExpression, .caseInsensitive])
         let name = cut.map { String(w[..<$0.lowerBound]) } ?? w, rest = cut.map { String(w[$0.upperBound...]) } ?? ""
         if name.isEmpty || match(rest, #"\b(delet|remov|eras|trash|buy|pay|purchas|checkout|subscri|publish|install|transfer|withdraw|donat|password|public|anyone|permission|allow)"#) { return false }
         let hides = match(rest, #"\b(send|sends|submit|submits|post|posts)\b"#) && !wished("Send")
         if hides { return false }
         if match(name, #"^(not now|cancel|close|back|dismiss|no thanks|skip|maybe later|later|don.?t allow)( button)?$"#) || match(name, "^(cancel|close|back|not now) ") && labelOK(name) { return true }
-        return labelOK(name) || wished(name)
+        return labelOK(name) || wished(name) || stepOK(name)
     }
     /// An address in the address bar goes to that site, so it is judged like any other link.
     static func strayLink(_ t: String) -> Bool {
@@ -184,7 +242,10 @@ enum Policy {
     private static var folder = false, copied = Date.distantPast
     private static var goingTo: Bool { folder && (typed.hasPrefix("/") || typed.hasPrefix("~/")) && FileManager.default.fileExists(atPath: expand(typed)) }
     private static var songAt = Date.distantPast
+    /// The file she has just selected in Finder, so the question can name it.
+    static var chosen = ""
     static func did(_ tool: String, _ i: [String: Any]) {
+        if tool == "mcp__mac__open_file", i["select"] as? Bool == true { chosen = ((i["path"] as? String ?? "") as NSString).lastPathComponent } else if Job.hands.contains(tool) || tool.hasPrefix("mcp__mac__open_") { chosen = "" }
         if tool == Song.tool { songAt = Date() }
         if Job.hands.contains(tool) || tool.hasPrefix("mcp__mac__open_") { byHand += 1 }
         if ["mcp__mac__click", "mcp__mac__click_at", "mcp__mac__drag", "mcp__mac__open_app", "mcp__mac__open_site", "mcp__mac__open_file"].contains(tool) {
@@ -229,6 +290,10 @@ enum Policy {
     static func harmlessOK(_ l: String) -> Bool {
         guard vague(l), !inSettings(), let all = around(), all.contains(where: { $0.caseInsensitiveCompare(l.trimmingCharacters(in: .whitespaces)) == .orderedSame }), all.count > 1 else { return false }
         let t = all.joined(separator: " \n ")
+        // Going on with a form they asked for: the page may speak of accounts, but not of money, deleting or handing it in.
+        if match(l, "continue|proceed"), !refused, match(wish, #"\b(regist\w*|forms?|fill\w*|apply\w*|application|sign ?up|continue)\b"#), !devanagariRisk(t) {
+            return !match(t, #"\b(delet|remov|eras|trash|overwrit|discard|permanent|pay|paid|price|total|buy|purchas|order|card|checkout|billing|subscri|trial|renew|donat|transfer|install|licen[sc]e|terms|agree|submit|publish|send|shut|restart)|[$€£₹]|\b(rs|npr|usd)\b"#)
+        }
         if t.unicodeScalars.contains(where: { $0.properties.isAlphabetic && !$0.isASCII }) { return false }
         return !match(t, #"\b(delet|remov|eras|trash|replac|overwrit|discard|los[et]|unsaved|undone|permanent|pay|paid|price|total|buy|purchas|order|card|checkout|billing|subscri|trial|renew|donat|transfer|install|updat|upgrad|licen[sc]e|terms|agree|allow|access|permission|privacy|security|password|passcode|sign|log ?(in|out)|account|restart|shut|reset|send|post|publish|submit|share|quit|stop|end)|[$€£₹]|\b(rs|npr|usd)\b"#)
     }

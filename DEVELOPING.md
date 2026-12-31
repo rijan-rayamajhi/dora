@@ -27,6 +27,8 @@ Fresh start: after a quiet moment a big conversation is put away, and the next o
 
 Icon: `Edith/AppIcon.icon` opens in Apple's Icon Composer. `docs/icon.png`, `docs/favicon.png` and `docs/touch.png` are made from it.
 
+Website: everything is in `docs`, without a build step: `index.html`, `style.css`, `page.js`, and `pet.html` with the live character. Photographs may only be CC0 or public domain and get a line in `third-party/photos.md`. After a change to the styles or the script, raise the number after `?` in `index.html`. `docs/card.png` is the picture shown when somebody shares the link.
+
 Name: she was called Edith first. The project, her folder, the app's id and the `EDITH_…` variables keep that name, so memory and permissions stay valid.
 
 ## Voice
@@ -172,3 +174,33 @@ While somebody talks with her, `Hush.swift` lowers all other sound on the curren
 After about 0.2 seconds of quiet `Ears.look` asks Smart Turn (`EdithVoice hear`, 3 ms, from the sound itself) whether the sentence is finished. If it is, the request goes to Claude at once; if it is unsure, after 0.5 seconds; if it sounds unfinished, she asks again after 0.7 and then waits up to 2 seconds (`Ears.hold`). Nothing is shown or spoken while the user is still talking. If they go on (`goesOn`), the answer is dropped, the sound of both pieces is put together and recognised again as one sentence. The log line `turn finished? 0.93 after 0.24s of quiet` shows each decision.
 
 Words that are not for her leave no trace: no bubble, no thinking face (`shy`, `reveal`), and an interrupted reply goes on (`left`). Claude is told when another voice was heard in the last 20 seconds. What was heard is never shown.
+
+## Mistakes that must not come back
+- Dora writes her own mistakes down in `workspace/mistakes`. Whatever code can prevent gets a line in `Checks.again()`, which `--check-policy` runs before every install.
+- After the app has asked for the final reply again (`Brain.checked`), nothing Claude writes is spoken until that reply is there.
+- A question about the screen or what is playing now (`Manners.asksNow`) gets no spoken answer before a look; "I'm looking at it" is fine (`Manners.announces`).
+- Escape is turned down in Orca and terminals unless they asked to stop something. YouTube links lose their mix part unless they asked for a list.
+- Before `point` and `click_at` the place is compared with a fresh picture (`Hands.moved`). If it has changed, nothing is done and the new picture goes back; the third time it goes ahead, because a video never stands still.
+- The untouched microphone is much quieter than the echo-cancelled one, so sentences are made louder before her ear gets them, and the other microphone is used when there is no voice in it (`Scribe.voice`).
+- Every request ends with a line `stages:` in the log: where the time went.
+- A folder that is already open is brought to the front, not opened again. `open_file` with `select` shows one file selected and checks that it is; until that is certain the delete key is refused (`Hands.pick`), and the question names the file.
+
+## When she asks for permission
+An order is already the yes; the owner should never have to say it twice (`Policy.message`, `closing`, `stepOK`, `wished`).
+- **Not asked:** Return on a message for a Claude session in Orca that was ordered; closing an app or window on request (macOS still asks about unsaved work); buttons that lead on or back; signing in when that was asked for; Nepali buttons without a risky word.
+- **Always asked:** the Trash, deleting, paying, handing in or confirming a form, installing, private files, scripts, shell commands in a terminal, a bare "yes" or "1" in a session (it may answer a permission question there), and a message that speaks of deleting, publishing, paying or passwords when the owner did not.
+- "Yes, yes, yes. Yes, you can do that" is one clear yes, however long.
+
+## Background jobs
+`Jobs.swift`, used through the tool `background` (start, watch, add, stop, status). At most three at a time; the menu can stop them; they end when Dora is closed.
+- **start:** a second Claude searches and reads the web, reads files and writes new files. It has no hands, and whatever would need a yes is refused and comes back in its result. It stops after twenty minutes.
+- **watch:** reads the newest lines of the record Claude Code keeps of a session, so the screen is not needed. It tells when the session has finished, asks something or was stopped, and once if nothing was written for ten minutes. A permission question of Claude Code itself is not in the record, so that is only a guess.
+- The result is told when nobody is talking and nothing they said is still being recognised (`App.bringNews`). Claude gets the details with the owner's next words.
+- Tests: `--job "task"`, `--watch folder` (`EDITH_SESSIONS` uses another folder), `EDITH_NEWS="words"` with `--rehearse`.
+
+## Speed
+Measured on 31 December 2026 with `--when` and `--understand` (each line shows the model, the seconds to the first word and the size of the conversation; `EDITH_MODEL=auto|opus|sonnet|haiku` chooses the model in TESTS builds).
+- **Automatic model** (`Brain.first`, `Brain.hard`): Sonnet begins, Opus takes over for drawing, after ten steps, two failed steps or an unfinished result, and the next request begins with Sonnet again. Changing over in the middle of a task costs next to nothing. A picture takes Sonnet about 1.1 s and Opus 1.9 s, with the same hits on a made-up screen.
+- **Not worth doing:** shorter instructions (0.07 s with Opus, nothing with Sonnet, because they are cached) and fewer voice steps for the first sentence (0.15 s, and rougher). Haiku was no quicker than Sonnet to the first word.
+- **Waiting:** `wait_for` without a text returns after about six seconds when the screen never stands still; called again, it waits the whole time.
+- **Finder:** without an open window, bringing Finder to the front already makes one, so no second is opened.

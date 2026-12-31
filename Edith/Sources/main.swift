@@ -28,6 +28,8 @@ if let i = args.firstIndex(of: "--duck-as"), args.count > i + 1 { Checks.duckAs(
 if let i = args.firstIndex(of: "--lines"), args.count > i + 2 { Checks.lines(Array(args[(i + 1)...])) }
 if let i = args.firstIndex(of: "--hand") { Checks.hand(Array(args[(i + 1)...])) }
 if args.contains("--box") { Checks.box() }
+if let i = args.firstIndex(of: "--job"), args.count > i + 1 { Checks.job(["do": "start", "title": "a test", "task": args[i + 1]]) }
+if let i = args.firstIndex(of: "--watch"), args.count > i + 1 { Checks.job(["do": "watch", "session": args[i + 1]]) }
 if let i = args.firstIndex(of: "--understand"), args.count > i + 1 { Checks.understand(Int(args[i + 1]) ?? 0) }
 if let i = args.firstIndex(of: "--instead"), args.count > i + 1 { Checks.instead(Int(args[i + 1]) ?? 0) }
 if let i = args.firstIndex(of: "--when"), args.count > i + 1 { Checks.when(Int(args[i + 1]) ?? 0) }

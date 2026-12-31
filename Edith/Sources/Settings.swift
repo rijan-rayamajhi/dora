@@ -68,8 +68,8 @@ struct SettingsPane: View {
                 Picker("Size", selection: m.bind(\.size) { m.set($0, "size"); m.app?.pet.resize($0) }) { ForEach(Pet.sizes, id: \.1) { Text($0.0).tag($0.1) } }.pickerStyle(.segmented)
             }
             Section {
-                Picker("Thinking", selection: m.bind(\.model) { m.set($0, "model"); m.app?.brain.shutdown() }) { Text("Smarter").tag("opus"); Text("Faster").tag("sonnet") }.pickerStyle(.segmented).disabled(m.now.busy)
-            } footer: { note("Smarter uses Claude Opus. Faster uses Claude Sonnet.") }
+                Picker("Thinking", selection: m.bind(\.model) { m.set($0, "model"); m.app?.brain.shutdown() }) { Text("Automatic").tag("auto"); Text("Smarter").tag("opus"); Text("Faster").tag("sonnet") }.pickerStyle(.segmented).disabled(m.now.busy)
+            } footer: { note("Automatic starts quickly with Claude Sonnet and hands hard tasks to Claude Opus. Smarter always uses Opus, Faster always Sonnet.") }
         case .voice:
             Section("Dora’s voice") {
                 Toggle("Speak replies", isOn: m.bind(\.speak) { m.set($0, "speak"); if !$0 { m.app?.voice.stop() } })

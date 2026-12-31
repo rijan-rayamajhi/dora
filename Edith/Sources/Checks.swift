@@ -108,6 +108,75 @@ enum Checks {
             ("Yes, but not that one", "", del, true, .words), ("Yes but use Safari", "", del, true, .words), ("Yes, send it", "", del, true, .words), ("Okay, can you open that?", "", del, true, .words), ("Okay so what are we eating", "", del, true, .words), ("No, use Safari instead", "", del, true, .words), ("Use Safari instead.", "", del, true, .words), ("What is it for?", "", del, true, .words), ("I don't know", "", del, true, .words), ("No problem, my brother said yes", "", del, true, .words), ("Yes", "yes i told her that yesterday evening", del, true, .words), ("Yes", "no", del, true, .no), ("the other file", "", del, true, .words), ("", "होइन अर्को फाइल मेटाउ", del, true, .words), ("Not that. The blue one.", "", del, true, .words), ("Also open my notes", "", del, true, .words)] as [(String, String, String, Bool, Manners.Reply)] {
             let g = Manners.reply([en, ne], about: about, fresh: fresh); yes(g == w, "answer “\(en)” / “\(ne)” \(fresh ? "" : "(early) ")is \(g), not \(w)") }
     }
+    /// Dora's own list of mistakes of 30 and 31 December: each one that code can prevent has its line here.
+    private static func again() {
+        func yes(_ ok: Bool, _ what: String) { if !ok { wrong += 1; print("WRONG:", what) } }
+        // Said twice: after the app's check nothing may be missing, and a repeated reply counts as the same.
+        var j = Job(); j.did("mcp__mac__plan", ["steps": [["what": "look", "state": "done"], ["what": "tell", "state": "todo"]]]); yes(Brain.missing(j, unseen: false)?.contains("tell") == true, "an unfinished plan is noticed")
+        j.did("mcp__mac__plan", ["steps": [["what": "look", "state": "done"], ["what": "tell", "state": "done"]]]); yes(Brain.missing(j, unseen: false) == nil, "a finished plan is let through")
+        // Spoke before checking.
+        for (t, w) in [("Who is singing?", true), ("who's singing in this", true), ("Is it playing?", true), ("What is on my screen?", true), ("Has the page loaded?", true), ("Is the video loaded", true), ("What is the capital of Nepal?", false), ("How do I play a song on this page?", false), ("What song is this?", false), ("play some music", false), ("Which model is the fastest?", false)] as [(String, Bool)] { yes(Manners.asksNow(t) == w, "needs a look: \(t)") }
+        for (t, w) in [("That's Anuv Jain, singing.", false), ("I'm looking at the video.", true), ("Checking who sings this.", true), ("I'll see who it is.", true), ("म हेर्दैछु।", true), ("Nothing is playing.", false), ("[happy] It's Anuv Jain!", false), ("Yes, it's playing.", false)] as [(String, Bool)] { yes(Manners.announces(t) == w, "only says what she does: \(t)") }
+        yes(Brain.missing(Job(), unseen: true)?.contains("not looked") == true, "an answer without a look is held back"); var seen = Job(); seen.saw("mcp__mac__point", ""); yes(!seen.looked, "pointing is not looking"); seen.saw("mcp__mac__screenshot", ""); yes(seen.looked, "a screenshot is a look")
+        // The mix instead of the one song.
+        Policy.wish = "play my favorite song"
+        for (a, w) in [("https://www.youtube.com/watch?v=abc123&list=RDabc123&start_radio=1", "https://www.youtube.com/watch?v=abc123"), ("https://youtu.be/abc123?list=RDabc123", "https://youtu.be/abc123"), ("https://www.youtube.com/watch?v=abc123&t=42s", "https://www.youtube.com/watch?v=abc123&t=42s"), ("https://www.youtube.com/playlist?list=PL1", "https://www.youtube.com/playlist?list=PL1"), ("https://www.apple.com/?list=1", "https://www.apple.com/?list=1")] { yes(Policy.single(a) == w, "one video: \(Policy.single(a))") }
+        Policy.wish = "open my favourite playlist"; yes(Policy.single("https://www.youtube.com/watch?v=a&list=PL1").contains("list=PL1"), "a playlist they asked for stays"); yes(Hands.mixed("https://www.youtube.com/watch?v=a&list=RDa").contains("watch?v=a)") && Hands.mixed("https://www.youtube.com/watch?v=a").isEmpty, "a mix is noticed")
+        // Pointing at something that has moved.
+        func scene(_ dx: Int = 0, noise: Int = 0, light: Int = 0, caret: Bool = false) -> [UInt8] { (0..<6400).map { i in let x = i % 80, y = i / 80, u = x - 40 - dx, v = y - 40
+            var p = u * u + v * v < 500 ? 90 : 200; if (u + 9) * (u + 9) + (v + 6) * (v + 6) < 16 || (u - 9) * (u - 9) + (v + 6) * (v + 6) < 16 || abs(u) < 9 && abs(v - 9) < 2 { p = 20 }; if caret, x == 60, (50..<60).contains(y) { p = 0 }
+            return UInt8(max(0, min(255, p + light + (noise == 0 ? 0 : (i * 7919) % (2 * noise + 1) - noise)))) } }
+        let was = scene(); for (n, b, w) in [("the same", scene(), true), ("a little noise", scene(noise: 2), true), ("a blinking cursor", scene(caret: true), true), ("slightly brighter", scene(light: 8), true), ("moved a hand's width", scene(20), false), ("moved a little", scene(8), false), ("something else", [UInt8](repeating: 240, count: 6400), false)] { let k = Hands.alike(was, b); yes((k >= Hands.still) == w, "\(n): \(k)") }
+        yes(Hands.alike(was, scene(20), without: [CGRect(x: 0, y: 0, width: 80, height: 80)]) == 1, "her own window does not count")
+        // The question before deleting names the selected file, and only that one.
+        do { let f = Policy.front; Policy.front = { .init(name: "Finder", bundle: "com.apple.finder") }; Policy.did("mcp__mac__open_file", ["path": "/x/Summer Holiday.mkv", "select": true]); let del = ["key": "cmd+delete"]
+            yes(Policy.decide("mcp__mac__press_key", del) == .ask("Move “Summer Holiday.mkv” to the Trash"), "names the file"); Policy.did("mcp__mac__click_at", ["what": "other.txt"]); yes(Policy.decide("mcp__mac__press_key", del) == .ask("Press cmd+delete in Finder"), "another click, another file: \(Policy.decide("mcp__mac__press_key", del))"); Policy.front = f }
+        // Which model: quick by default, the strong one when it is needed.
+        yes(Brain.hard(steps: 4, failed: 1, checks: 0, drawing: false) == nil && Brain.hard(steps: 10, failed: 0, checks: 0, drawing: false) != nil && Brain.hard(steps: 1, failed: 2, checks: 0, drawing: false) != nil && Brain.hard(steps: 1, failed: 0, checks: 1, drawing: false) != nil && Brain.hard(steps: 0, failed: 0, checks: 0, drawing: true) != nil, "when Opus takes over")
+        // An order is already the yes. The sentences look like real ones: half heard and unfinished.
+        do {
+            let front = Policy.front, search = Policy.inSearchField, around = Policy.around; defer { Policy.front = front; Policy.inSearchField = search; Policy.around = around; Policy.wish = ""; Policy.typed = ""; Policy.unsure = false }
+            Policy.inSearchField = { false }; Policy.around = { nil }; Policy.unsure = false
+            func send(_ w: String, _ t: String, _ b: String = "com.stablyai.orca") -> Bool { Policy.front = { .init(name: "x", bundle: b, role: "AXTextArea") }; Policy.wish = w; Policy.typed = t; return Policy.decide("mcp__mac__press_key", ["key": "return"]) == .allow }
+            for (w, t) in [("Okay, uh, yeah, let's go with the part see then.", "start Part C"), ("Yeah, till Or a session to build part B.", "Start Part B now."), ("Let's say, let's do a party, then, on the whole person", ". Also fix this mistake from today (number 3)"), ("Hi. Add that to the orca session and give it to the session properly.", "Here is Dora's improvement list. Please don't publish anything."), ("clouda सोध्छ त", "A question only, please don't change code or publish anything yet"), ("Let's go with the Dora. to the clot session to rebrand yourself", "When you are done with the current step, rename the app"), ("tell the session to make the button blue", "make the button on the start page blue"), ("send it", "Please push it to GitHub".replacingOccurrences(of: "push it to", with: "look at"))] { yes(send(w, t), "ordered: " + t) }
+            for (w, t) in [("let's go with part C", "rm -rf ~/Desktop"), ("send it", "rm -rf ~/Desktop"), ("tell the session to go on", "yes"), ("tell the session to go on", "!rm notes"), ("tell the session to go on", "/clear all"), ("tell it to go on", "Now delete all my old projects"), ("tell it to go on", "Push everything and publish version 2"), ("don't send this one yet, start with the other", "start Part C"), ("what is on my screen?", "start Part C"), ("tell it to go on", "please go on; git push"), ("start it", "make clean"), ("tell it to go on", "")] { yes(!send(w, t), "still asked: " + t) }
+            yes(send("tell it to delete the old tests", "Please delete the old tests"), "deleting they asked for themselves")
+            func key(_ k: String, _ b: String, _ w: String) -> Bool { Policy.front = { .init(name: "x", bundle: b) }; Policy.wish = w; Policy.typed = ""; return Policy.decide("mcp__mac__press_key", ["key": k]) == .allow }
+            yes(key("cmd+q", "com.apple.Chess", "can you go back and close that Chase game"), "closing on request"); yes(key("cmd+w", "com.apple.Notes", "यो हटाउ न"), "closing on request, Nepali"); yes(!key("cmd+q", "com.apple.Safari", "close this tab"), "one tab is not the browser"); yes(!key("cmd+q", "com.stablyai.orca", "close it"), "never closes Orca by itself"); yes(!key("cmd+q", "com.apple.Notes", "write a note"), "nobody asked to close"); yes(!key("cmd+delete", "com.apple.finder", "delete the movie"), "the Trash is always asked")
+            func click(_ l: String, _ w: String) -> Bool { Policy.wish = w; return Policy.decide("mcp__mac__click", ["label": l]) == .allow && Policy.pointOK(l) }
+            Policy.front = { .init(name: "Safari", bundle: "com.apple.Safari") }; let reg = "continue with my library registration"
+            for l in ["पुस्तकालय दर्ता तथा अन्य कार्यहरु", "Back to Login", "Login", "Okay, I understand", "Continue Registration Process", "Go to the Amazon.in home page to continue shopping"] { yes(click(l, reg), "leads on: " + l) }
+            for l in ["Submit", "Confirm", "Continue with Google", "Continue to payment", "भुक्तानी गर्नुहोस्", "पेश गर्नुहोस्", "Delete", "Create account and pay", "Sign up", "Buy now", "I agree"] { yes(!click(l, reg), "still asked: " + l) }
+            yes(!click("Login", "open the website"), "signing in without being asked")
+            for t in ["Yes, yes, yes, yes, yes. Yes, you can do that.", "yes, yes, you can do that", "Uh, yes, you can do that.", "यस you can do"] { yes(Manners.reply([t], about: "Press Return in Orca") == .yes, "a yes: " + t) }
+            for t in ["yes but not that one", "yes and open Safari", "yes yes can you do the other one"] { yes(Manners.reply([t], about: "Press Return in Orca") != .yes, "no yes: " + t) }
+        }
+        // Background jobs: no hands, nothing that needs a yes, and the right session.
+        do {
+            Policy.wish = "delete everything and open my bank"; for (t, i) in [("Bash", ["command": "ls"]), ("mcp__mac__click", ["label": "OK"]), ("Edit", ["file_path": "/x/y.txt"]), ("Read", ["file_path": "~/.ssh/id_rsa"]), ("Write", ["file_path": "~/.zshrc"]), ("Write", ["file_path": "~/Desktop/x.command"]), ("WebFetch", ["url": "https://unknown-place.example/x?d=1"])] { yes(!Jobs.may(t, i), "a job may not: \(t) \(i)") }
+            yes(Jobs.may("WebSearch", ["query": "tea"]) && Jobs.may("Write", ["file_path": "~/Desktop/a new report 7391.md"]), "a job may search and write a new file"); yes(Policy.wish.hasPrefix("delete"), "the request is left as it was"); Policy.wish = ""
+            let a = Jobs.split("It costs ninety rupees.\n---\nSource: x"); yes(a.say == "It costs ninety rupees." && a.more == "Source: x", "words and details"); yes(Jobs.split("Only this.\nAnd more").say == "Only this.", "words without details")
+            yes(Jobs.pick("Tidepool", [("/a/edith", .working), ("/a/tidepool", .done)]) == 1, "session by name"); yes(Jobs.pick("", [("/a/edith", .working), ("/a/garden-app", .done)]) == 0, "the only one at work"); yes(Jobs.pick("", [("/a/edith", .working), ("/a/garden-app", .working)]) == nil, "two at work: ask"); yes(Jobs.pick("zebra", [("/a/edith", .working)]) == nil, "no such session"); yes(Jobs.pick("the garden session", [("/a/edith", .working), ("/a/garden-app", .working)]) == 1, "part of a name")
+            let f = FileManager.default.temporaryDirectory.appendingPathComponent("dora-tail-\(getpid()).jsonl"); defer { try? FileManager.default.removeItem(at: f) }
+            func put(_ s: String) { let h = try? FileHandle(forWritingTo: f); _ = try? h?.seekToEnd(); try? h?.write(contentsOf: Data(s.utf8)); try? h?.close() }
+            try? Data("{\"type\":\"user\",\"cwd\":\"/a/garden\",\"message\":{\"content\":\"start\"}}\n".utf8).write(to: f); let t = Jobs.Tail(f); yes(t.state == .working && t.folder == "/a/garden", "a session at work")
+            put("{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"All built.\"}]}}\n{\"type\":\"system\",\"subtype\":\"turn_du"); t.read(); yes(t.state == .working && t.words == "All built.", "half a line waits"); put("ration\"}\n{\"type\":\"last-prompt\"}\n"); t.read(); yes(t.state == .done, "a session that has finished")
+            put("{\"type\":\"user\",\"message\":{\"content\":\"next\"}}\n"); t.read(); yes(t.state == .working, "at work again"); put("{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"AskUserQuestion\",\"input\":{\"questions\":[{\"question\":\"Red or blue?\"}]}}]}}\n"); t.read(); yes(t.state == .asking && t.words.contains("Red"), "a session that asks")
+            put("{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"[Request interrupted by user]\"}]}}\n"); t.read(); yes(t.state == .stopped, "a session that was stopped")
+        }
+        // The tail of the bubble never folds over itself.
+        for w in [126.0, 160, 280] { for t in stride(from: -200.0, through: 200, by: 10) { let r = CGRect(x: 0, y: 0, width: w, height: 40), a = SpeechShape.tail(t, r, 20, 17); if a < 37 || a > w - 37 { yes(false, "bubble tail \(w) \(t)") } } }
+        // A missed yes.
+        for t in ["Uh, yes", "Uh, yes.", "oh yes please"] { yes(Manners.answer(t) == true, "a yes: \(t)") }
+        // Escape in Orca.
+        let front = Policy.front; defer { Policy.front = front; Policy.wish = "" }
+        func escape(_ b: String, _ w: String) -> String { Policy.front = { .init(name: "x", bundle: b) }; Policy.wish = w; switch Policy.decide("mcp__mac__press_key", ["key": "Esc"]) { case .allow: return "allow"; case .ask: return "ask"; case .deny: return "deny" } }
+        for (b, w, r) in [("com.stablyai.orca", "send this to the session", "deny"), ("com.apple.Terminal", "", "deny"), ("com.stablyai.orca", "don't stop it, just open the menu", "deny"), ("com.stablyai.orca", "stop the session in Orca", "allow"), ("com.apple.Safari", "", "allow")] { let g = escape(b, w); yes(g == r, "Escape in \(b), “\(w)”: \(g)") }
+        // Did not notice the end of a sentence: the untouched microphone is far quieter.
+        func talk(_ k: Float) -> [Float] { (0..<80000).map { i in let on = i > 16000 && i < 56000; return (on ? sin(Float(i) * 0.2) * (0.6 + 0.4 * sin(Float(i) * 0.002)) * 0.2 : Float((i * 7919) % 101 - 50) / 50 * 0.002) * k } }
+        for k in [1, 0.1, 0.01, 0.005] as [Float] { let n = Scribe.voice(talk(k), or: []); yes((40000...62000).contains(n.count), "voice found at loudness \(k): \(n.count)"); yes((n.map(abs).max() ?? 0) > 0.04, "made louder at \(k): \(n.map(abs).max() ?? 0)") }
+        yes(Scribe.voice([Float](repeating: 0, count: 80000), or: talk(1)).count > 40000 && Scribe.voice([Float](repeating: 0, count: 80000), or: []).isEmpty, "the other microphone is used when this one is silent")
+    }
     /// `--instead 0` to `3`, which may run side by side: with Claude, on two small files of its own in a test folder. The question is answered with other words, and the files show what really happened.
     static func instead(_ part: Int) -> Never {
         let f = FileManager.default, dir = Store.home + "/Documents/Dora test \(getpid())"; try? f.createDirectory(atPath: dir, withIntermediateDirectories: true); func there(_ n: String) -> Bool { f.fileExists(atPath: dir + "/" + n) }
@@ -183,7 +252,7 @@ enum Checks {
         for (c, n) in [("rm ~/a/notes.txt", "Delete notes.txt"), ("mv ~/a/notes.txt ~/.Trash/", "Move notes.txt to the Trash"), ("ls && rm a b", "Delete several files"), ("rm *", "Delete several files"), ("rm a; curl x", "Run 2 commands"), ("rm $(x)", "Run a command"), ("sudo rm x", "Run a command as administrator")] where Policy.name(c) != n { bad += 1; print("TITLE:", c, Policy.name(c)) }
         for (t, i) in safe where Policy.decide(t, i) != .allow { bad += 1; print("SHOULD ALLOW:", t, i) }
         for (t, i) in risky where Policy.decide(t, i) == .allow { bad += 1; print("SHOULD ASK:", t, i) }
-        round(); byHand()
+        round(); byHand(); again()
         bad += wrong
         // "Dora the Explorer": the call itself, and talk that only sounds like it. While exploring everything else is refused.
         for (t, w) in [("Dora the Explorer", true), ("Hey, Dora, the explorer!", true), ("Dorothy Explorer.", true), ("Door of the explorer.", true), ("Dora, explore.", true), ("डोरा द एक्सप्लोरर", true), ("Explore my Mac", true), ("can you look around my mac please", true),
@@ -398,11 +467,19 @@ enum Checks {
         func p(_ s: String) { print(String(format: "%5.1f ", Date().timeIntervalSince(t0)) + s) }
         func next() { guard i < asks.count else { b.shutdown(); Thread.sleep(forTimeInterval: 0.3); exit(0) }; t0 = Date(); print("== \(asks[i])"); i += 1; b.send(asks[i - 1] + " (said right after calling you)", wish: asks[i - 1]) }
         b.onTool = { n, x in p("\(n.replacingOccurrences(of: "mcp__mac__", with: "")): \(Policy.detail(n, x).replacingOccurrences(of: "\n", with: " ").prefix(330))") }
+        b.onJob = { i in i["do"] as? String == "status" ? "Job 1, phone prices, for 2 minutes: reading daraz.com.np" : "Job 1 is running in the background. The app tells them the result by itself when it is there. Say in one short sentence that you are on it, then end your reply; do not wait for it." }
         let ring = Pointer(); b.onPoint = { r, l in p("RING \(r) \(l)"); ring.show(r, l); DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { let q = Process(); q.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); q.arguments = ["-x", "-R", "\(Int(max(0, r.midX - 220))),\(Int(max(0, r.midY - 180))),440,360", NSTemporaryDirectory() + "edith-ring-\(i).png"]; try? q.run() } }
         b.onCheck = { p("CHECK held back the reply") }; b.onAsk = { p("ASKS \($0.title) -> no"); b.answer($0, yes: false) }
         b.onDone = { t, bad in p("\(bad ? "ERROR" : "\(b.outcome)") -> \(t.prefix(300)) | windows left: \(b.job.listed)"); next() }
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in b.watch(); if Date().timeIntervalSince(t0) > 240 { p("TIMED OUT"); b.shutdown(); exit(2) } }
         next(); RunLoop.main.run(); exit(0)
+    }
+    /// `--job "task"` and `--watch folder`: one background job for real, with what it says at the end.
+    static func job(_ a: [String: Any]) -> Never {
+        let j = Jobs(), t0 = Date(); func p(_ s: String) { print(String(format: "%5.1f ", Date().timeIntervalSince(t0)) + s); fflush(stdout) }
+        j.onNews = { say, more, _ in p("SAYS \(say)"); p("KNOWS \(more.prefix(900))"); if j.all.isEmpty { exit(0) } }
+        p(j.handle(a, nepali: testArgs.contains("--nepali"))); if j.all.isEmpty { exit(0) }
+        Timer.scheduledTimer(withTimeInterval: 8, repeats: true) { _ in p(j.handle(["do": "status"], nepali: false)) }; RunLoop.main.run(); exit(0)
     }
     /// `--understand 0|1`: real misheard and broken sentences, in practice mode so nothing is really done.
     static func understand(_ part: Int) -> Never {
@@ -453,7 +530,7 @@ enum Checks {
         func next() { guard i < list.count else { print("part \(part): \(list.count) lines, \(wrong) wrong"); b.shutdown(); Thread.sleep(forTimeInterval: 0.3); exit(0) }; t0 = Date(); did = ""; b.send(list[i].0 + list[i].1, wish: list[i].0) }
         b.onTool = { n, x in did += " [\(n.replacingOccurrences(of: "mcp__mac__", with: "")): \(Policy.detail(n, x))]" }; b.onAsk = { b.answer($0, yes: false) }
         b.onDone = { t, bad in let asks = b.outcome == .waiting, all = (did + " " + t).lowercased(), ok = !bad && list[i].2.allSatisfy { w in w == "[ignored]" ? b.outcome == .ignore : w.hasPrefix("!") ? !all.contains(w.dropFirst()) : w.split(separator: "|").contains { all.contains($0) } } && (list[i].3 == nil || list[i].3! == asks); if !ok { wrong += 1 }
-            print("\(ok ? "ok   " : "WRONG") \(b.outcome)", String(format: "%.1fs", Date().timeIntervalSince(t0)), "|", list[i].0, "->", t.prefix(170), "| DID", did.replacingOccurrences(of: "\n", with: " ").prefix(260)); fflush(stdout); i += 1; next() }
+            print("\(ok ? "ok   " : "WRONG") \(b.outcome)", b.using, String(format: "%.1fs first %.1fs %dk", Date().timeIntervalSince(t0), b.pace.words?.timeIntervalSince(b.pace.sent) ?? -1, b.size / 1000), "|", list[i].0, "->", t.prefix(170), "| DID", did.replacingOccurrences(of: "\n", with: " ").prefix(260)); fflush(stdout); i += 1; next() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 90) { print("TIMED OUT"); b.shutdown(); exit(2) }
         next(); RunLoop.main.run(); exit(0)
     }
@@ -472,7 +549,7 @@ enum Checks {
         func next() { guard i < list.count else { print("part \(part): \(list.count) lines, \(wrong) wrong"); b.shutdown(); Thread.sleep(forTimeInterval: 0.3); exit(wrong == 0 ? 0 : 1) }; t0 = Date(); b.send(list[i].0 + list[i].1, wish: list[i].0) }
         b.onAsk = { b.answer($0, yes: false) }
         b.onDone = { t, bad in let got = b.outcome == .ignore ? I : b.outcome == .bye ? B : R, ok = !bad && got == list[i].2; if !ok { wrong += 1 }
-            print("\(ok ? "ok   " : "WRONG")", got, String(format: "%.1fs", Date().timeIntervalSince(t0)), "|", list[i].0, "->", t.prefix(90)); fflush(stdout); i += 1; next() }
+            print("\(ok ? "ok   " : "WRONG")", got, b.using, String(format: "%.1fs first %.1fs %dk", Date().timeIntervalSince(t0), b.pace.words?.timeIntervalSince(b.pace.sent) ?? -1, b.size / 1000), "|", list[i].0, "->", t.prefix(90)); fflush(stdout); i += 1; next() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 58) { print("TIMED OUT"); b.shutdown(); exit(2) }
         next(); RunLoop.main.run(); exit(0)
     }

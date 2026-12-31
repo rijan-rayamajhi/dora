@@ -1,6 +1,7 @@
 <p align="center"><img src=".github/images/icon.png" width="128" alt="Dora’s icon: a fuzzy blue creature on sky blue"></p>
 <h1 align="center">Dora</h1>
 <p align="center">A small fuzzy helper that lives on your Mac screen.<br>Say “Hey Dora”, tell her what you need in English or Nepali, and she does it with your own apps.</p>
+<p align="center"><a href="https://rijan-rayamajhi.github.io/dora/">See the website</a></p>
 
 ![Dora beside a Mac, next to the words: Say “Hey Dora.” She does it on your Mac.](.github/images/dora.png)
 
@@ -14,6 +15,7 @@
 - **Show you** which button to press, with a glowing ring around it.
 - **Draw** from an idea or a photo, line by line in Notes.
 - **Hear:** name the song in the room, or tell you what a video is saying.
+- **Look things up in the background** while you go on talking or working.
 - **Ask first** before she deletes, pays, installs or changes privacy settings.
 
 ## Build and install
