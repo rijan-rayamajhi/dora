@@ -12,13 +12,7 @@ Leave private things out of issues: names, addresses, and lines of her log that 
 
 ## Setting up
 
-You need a Mac with an Apple chip, macOS 26 or later, Xcode 26 or later, and [Claude Code](https://code.claude.com/docs/en/setup), signed in.
-
-```sh
-git clone https://github.com/rijan-rayamajhi/dora.git
-cd dora
-./install.sh
-```
+Install her as the [README](README.md#install) says.
 
 The first run builds the voice engine and downloads about 2.5 GB. Later runs are much faster. The script builds a test copy, runs the checks on it, and installs Dora in `~/Applications` only if they pass.
 
@@ -38,7 +32,7 @@ DEVELOPMENT_TEAM = YOURTEAMID
 | File | What it does |
 | --- | --- |
 | `Ears`, `Listener`, `Wake`, `Bridge` | Hearing: her name, words, when a sentence is over |
-| `Brain` | Talks to Claude Code |
+| `Brain`, `Jobs` | Talks to Claude Code; background jobs |
 | `Policy`, `Manners` | What needs a yes, and what counts as one |
 | `Hands`, `Canvas`, `Pointer` | Mouse, keyboard, drawing, showing |
 | `Voice`, `Feeling` | Speaking |

@@ -1,31 +1,25 @@
-<p align="center"><img src=".github/images/icon.png" width="128" alt="Dora’s icon: a fuzzy blue creature on sky blue"></p>
+<p align="center"><img src=".github/images/icon.png" width="112" alt="Dora’s icon: a fuzzy blue creature on sky blue"></p>
 <h1 align="center">Dora</h1>
-<p align="center">A small fuzzy helper that lives on your Mac screen.<br>Say “Hey Dora”, tell her what you need in English or Nepali, and she does it with your own apps.</p>
-<p align="center"><a href="https://rijan-rayamajhi.github.io/dora/">See the website</a></p>
+<p align="center">A small fuzzy helper that lives on your Mac.<br>Say “Hey Dora” in English or Nepali, and she does it with your own apps.</p>
+<p align="center"><a href="https://rijan-rayamajhi.github.io/dora/"><b>Website</b></a> · <a href="#install">Install</a> · <a href="CONTRIBUTING.md">Help build her</a></p>
 
-![Dora beside a Mac, next to the words: Say “Hey Dora.” She does it on your Mac.](.github/images/dora.png)
+[![Dora beside a Mac, next to the words: Say “Hey Dora.” She does it on your Mac.](.github/images/dora.png)](https://rijan-rayamajhi.github.io/dora/)
 
-> **Still being built.** There is no release and no ready-made download yet. You can build her from the code, and [help is welcome](CONTRIBUTING.md).
+> [!NOTE]
+> Dora is still being built. There is no ready-made download yet, so you build her from the code.
 
 ## What she can do
 
-- **Work in your apps** with the mouse and keyboard while you watch: open, click, type, scroll, tidy files.
-- **Listen like a person:** you can pause, interrupt her, or change your mind.
-- **Speak English and Nepali**, also mixed in one sentence, with a voice made on your Mac.
-- **Show you** which button to press, with a glowing ring around it.
-- **Draw** from an idea or a photo, line by line in Notes.
-- **Hear:** name the song in the room, or tell you what a video is saying.
-- **Look things up in the background** while you go on talking or working.
-- **Ask first** before she deletes, pays, installs or changes privacy settings.
+- **Use your apps** with the mouse and keyboard, while you watch
+- **Show you** the right button with a glowing ring
+- **Draw** in Notes, from an idea or a photo
+- **Name the song** in the room, or tell you what a video says
+- **Look things up** in the background while you go on working
+- **Ask first** before she deletes, pays or installs
 
-## Build and install
+## Install
 
-You need:
-
-- a Mac with an Apple chip (M1 or later) and macOS 26 or later
-- [Xcode](https://apps.apple.com/app/xcode/id497799835) 26 or later
-- [Claude Code](https://code.claude.com/docs/en/setup), signed in with your own Claude account. Dora needs no API key; what she does counts towards your plan's limits
-- about 4 GB of free space besides Xcode. 16 GB of memory is best
+You need a Mac with an Apple chip, macOS 26 or later, [Xcode](https://apps.apple.com/app/xcode/id497799835) 26 or later, [Claude Code](https://code.claude.com/docs/en/setup) signed in with your own account, and about 4 GB of free space.
 
 ```sh
 git clone https://github.com/rijan-rayamajhi/dora.git
@@ -33,34 +27,42 @@ cd dora
 ./install.sh
 ```
 
-The first time takes a while: it builds the voice engine and downloads her voice and her ear for Nepali (2.5 GB, once). Then Dora opens and takes you through her setup.
+The first time takes a while, because it downloads 2.5 GB. Then Dora opens and guides you through her setup. She needs no API key; what she does counts towards your Claude plan.
 
 ## Use
 
-- **Talk:** say "Hey Dora" (turn it on in her menu), or hold Right Option.
-- **Type:** click her.
-- **Stop:** say "stop", or press Control+Option+Escape.
-- **Menu:** right-click her, or use the paw in the menu bar. Her voice, color, size and permissions are under **Settings…**.
+| To… | Do this |
+| --- | --- |
+| Talk | Say “Hey Dora” (turn it on in her menu), or hold Right Option (or Control+Option+Space) |
+| Type | Click her |
+| Stop | Say “stop”, or press Control+Option+Escape |
+| Open her menu | Right-click her, or use the paw in the menu bar |
 
-Try: "What's on my calendar tomorrow?", "Put the PDFs in Downloads into one folder", "Show me where to turn on dark mode".
+Try “What’s on my calendar tomorrow?” or “Put the PDFs in Downloads into one folder”.
 
-## Please know
+## Safety and privacy
 
-- **She can control your Mac.** She asks before risky steps, but she can make mistakes. Watch her at first, and keep backups.
-- **What stays on your Mac:** the sound of your voice, turning speech into text, her voice, her notes and her log.
-- **What goes to Claude:** the words she hears during a conversation, and whatever she reads for a task, such as text on your screen, a screenshot or a file. This goes through your own Claude account.
+- **She controls a real Mac and can make mistakes.** Watch her at first, and keep backups.
+- **Stays on your Mac:** the sound of your voice, her voice, her notes and her log.
+- **Goes to Claude, through your own account:** your words, and what a task needs, such as text on your screen, a screenshot or a file.
+- **Song names** are looked up by the Mac’s own Shazam, at Apple.
 - **Following only your voice** is a filter, not a lock. A recording can fool it.
 
-## Help build her
+<details>
+<summary>How to remove her</summary>
 
-Start with [CONTRIBUTING.md](CONTRIBUTING.md). A report like "I said this, she heard that" is as useful as code. [DEVELOPING.md](DEVELOPING.md) explains how she works inside. Security problems go [here](SECURITY.md), privately.
+Quit Dora. Then move `~/Applications/Dora.app` and the folder `~/Library/Application Support/Edith` (her first name) to the Trash. That folder holds her voice, notes and log.
 
-## Removing her
+</details>
 
-Quit Dora, then move `Dora.app` from the Applications folder in your home folder, and the folder `~/Library/Application Support/Edith` (her first name), to the Trash. That folder holds her voice, notes and log.
+## More
+
+- [Help build her](CONTRIBUTING.md): “I said this, she heard that” is as useful as code
+- [How she works inside](DEVELOPING.md)
+- [Report a security problem](SECURITY.md), privately
 
 ## Licence
 
-The code is [MIT](LICENSE). Her voice and her Nepali recogniser are other people's models for **non-commercial use only**; see [parts made by others](THIRD_PARTY.md).
+The code is [MIT](LICENSE). Her voice and her Nepali recogniser are other people’s models, for **non-commercial use only**; see [parts made by others](THIRD_PARTY.md).
 
 Dora is an independent project. It is not made, endorsed or supported by Anthropic or Apple, and has nothing to do with the television character of the same name.
