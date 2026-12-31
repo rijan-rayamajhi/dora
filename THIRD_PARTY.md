@@ -12,6 +12,7 @@ Dora's own code is under the [MIT License](LICENSE). These parts keep their own 
 | [WeSpeaker ResNet34](https://huggingface.co/pyannote/speaker-diarization-community-1), Core ML conversion by [Fluid Inference](https://huggingface.co/FluidInference/speaker-diarization-coreml) | Telling voices apart. Unchanged files | CC BY 4.0 |
 | [three.js](https://threejs.org) | Drawing the character | MIT |
 | [Baloo 2](https://github.com/EkType/Baloo2) font | Website | SIL Open Font License |
+| [Photographs](third-party/photos.md) | Website | CC0 and public domain |
 | [mlx-audio-swift](https://github.com/Blaizzy/mlx-audio-swift), [mlx-swift](https://github.com/ml-explore/mlx-swift), [mlx](https://github.com/ml-explore/mlx), [mlx-c](https://github.com/ml-explore/mlx-c) | Running the voice | MIT |
 | [EventSource](https://github.com/mattt/EventSource), [yyjson](https://github.com/ibireme/yyjson) | Used by the voice engine | MIT |
 | [zstd](https://github.com/facebook/zstd) | Used by the voice engine | BSD |
