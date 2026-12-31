@@ -176,9 +176,9 @@ aside .on{background:rgba(120,125,140,.24)}
 .hero .bubble{font-family:'Baloo 2'}
 
 /* Dora herself, in the corner */
-.edith{position:fixed;right:clamp(.4rem,2vw,1.6rem);bottom:.4rem;z-index:4;pointer-events:none}
-.edith iframe{display:block;border:0;width:22rem;height:25rem;transform-origin:100% 100%;transform:scale(.32);transition:transform .7s cubic-bezier(.3,1.3,.5,1);background:transparent;color-scheme:light;pointer-events:none}
-.edith.big iframe{transform:scale(.96)}
+.dora{position:fixed;right:clamp(.4rem,2vw,1.6rem);bottom:.4rem;z-index:4;pointer-events:none}
+.dora iframe{display:block;border:0;width:22rem;height:25rem;transform-origin:100% 100%;transform:scale(.32);transition:transform .7s cubic-bezier(.3,1.3,.5,1);background:transparent;color-scheme:light;pointer-events:none}
+.dora.big iframe{transform:scale(.96)}
 .bubble{position:absolute;right:1rem;bottom:9.7rem;margin:0;width:max-content;max-width:min(16rem,64vw);padding:.6rem 1.1rem;border-radius:1.3rem;background:#fff;color:var(--ink);box-shadow:0 6px 24px rgba(20,16,80,.28);font-family:var(--round);font-weight:600;line-height:1.35}
 .bubble::after{content:"";position:absolute;right:2.5rem;bottom:-.5rem;width:1.1rem;height:1.1rem;transform:rotate(45deg);border-radius:.2rem;background:inherit}
 .big .bubble{right:6rem;bottom:20rem}
@@ -368,13 +368,22 @@ details,.join li{border-color:#d9dce4;border-top-width:1px}
 .join h2,.join .actions{margin:0}
 .join .tiles li{padding:0;border:0}
 
+.install .button{margin:.9rem .6rem 0 0}
+.shot.gate{margin-top:1rem;aspect-ratio:2.4}
+.gate .mw{left:9%;right:9%;top:50%;translate:0 -50%}
+.shot.gate .z{font-size:3.1cqw}
+.pass{display:flex;align-items:center;gap:1em;padding:1.1em 1.2em}
+.pass p{flex:1}
+.pass span{background:#eceef2;border-radius:.6em;padding:.4em .9em;font-weight:600;box-shadow:0 0 0 .22em var(--ring);white-space:nowrap}
+.build{grid-column:1/-1}
+
 @media(min-width:46rem){.faq{padding-right:max(var(--side),9rem)}} /* the + stays clear of Dora in the corner */
 
 /* Smaller screens, and people who want no movement */
 @media(max-width:62rem){
   .hero{grid-template-columns:minmax(0,1fr);padding-right:var(--side);min-height:0}
-  .edith.big{position:absolute;right:0;bottom:auto;top:calc(60vw - 13rem)}
-  .edith.big iframe{width:15rem;height:17rem;transform:none}
+  .dora.big{position:absolute;right:0;bottom:auto;top:calc(60vw - 13rem)}
+  .dora.big iframe{width:15rem;height:17rem;transform:none}
   .big .bubble{right:4rem;bottom:15.2rem}
   .chips,.note{padding-right:0}
   .chips{margin-top:2.6rem}
@@ -390,9 +399,9 @@ details,.join li{border-color:#d9dce4;border-top-width:1px}
   .win{width:93%}
   .files .tool::before,.look .tool::before{content:"";width:.88em;height:.88em;margin-right:2.6em;border-radius:50%;background:#ff5f57;box-shadow:1.4em 0 #febc2e,2.8em 0 #28c840}
   .nav,.notch,.icons{display:none}
-  .edith:not(.big){visibility:hidden}
-  .edith.big{top:calc(max(60vw,min(90vw,24rem)) - 8.5rem)}
-  .edith.big iframe{width:9.5rem;height:11rem}
+  .dora:not(.big){visibility:hidden}
+  .dora.big{top:calc(max(60vw,min(90vw,24rem)) - 8.5rem)}
+  .dora.big iframe{width:9.5rem;height:11rem}
   .big .bubble{right:6.5rem;bottom:2.5rem;max-width:46vw}
   .bubble{font-size:.95rem}
   .big .bubble::after{right:-.3rem;bottom:1.2rem}

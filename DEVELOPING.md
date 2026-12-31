@@ -26,11 +26,11 @@ Dora thinks with the Claude Code installed on the Mac. She has no API key and no
 | `Pet`, `Bubble`, `Settings`, `Setup` | What you see |
 | `Checks` | The tests |
 
-`web-src` holds the character’s drawing code; `Edith/web/stage.js` is built from it with esbuild, three@0.170.0.
+`web-src` holds the character’s drawing code; `Dora/web/stage.js` is built from it with esbuild, three@0.170.0.
 
 A new choice for the user goes into **Settings…** (`Settings.swift`: General, Voice, You, Permissions), not into her menu, which holds only everyday actions.
 
-**Name:** she was called Edith first. The project, her folder, the app's id and the `EDITH_…` variables keep that name, so memory and permissions stay valid.
+**Old name:** she was once called Edith. `Before` in `Store.swift` copies memory, voices and settings from that version. The recordings in `voices.json` say the old name too, and their text has to match the sound, so leave it.
 
 ### Checks and test builds
 
@@ -38,9 +38,11 @@ A new choice for the user goes into **Settings…** (`Settings.swift`: General, 
 
 The installed app has no test commands, so other programs can’t use them to act with Dora’s permissions. The `--…` commands below need a build with `SWIFT_ACTIVE_COMPILATION_CONDITIONS=TESTS`; delete that copy afterwards.
 
+**Release:** `./release.sh` makes `dist/Dora.dmg` without an Apple account and without a name in it. The file on GitHub must be called `Dora.dmg`, because the website links to the newest one by that name. Raise `MARKETING_VERSION` in `Dora.xcconfig` first.
+
 ### What is kept, and where
 
-Memory, routines and the activity log are in `~/Library/Application Support/Edith`. Logs are deleted after about two weeks, and talk that was not for her is logged only as a number of words. Claude Code keeps its own copies of the conversations in `~/.claude/projects`; it clears them by its own rules.
+Memory, routines and the activity log are in `~/Library/Application Support/Dora`. Logs are deleted after about two weeks, and talk that was not for her is logged only as a number of words. Claude Code keeps its own copies of the conversations in `~/.claude/projects`; it clears them by its own rules.
 
 After a quiet moment a big conversation is put away, and the next one begins with short notes of the last day (`recent.json`, only on this Mac).
 
@@ -48,17 +50,17 @@ After a quiet moment a big conversation is put away, and the next one begins wit
 
 Every command, also one that only reads, goes through `Policy.swift`. Opening a website is never a question (`Policy.visit`): well-known sites, any front page, addresses you named and links from a web search open; an address she made up that could carry something private to an unknown site is turned down, and she goes to the front page and clicks from there. While the Mac is locked she doesn't listen, speak or act.
 
-The hardened runtime is on (`Edith.xcconfig`, `Edith/Edith.entitlements`): other programs can't load code into Dora or attach to her. A new kind of access, such as the camera, needs a line in the entitlements.
+The hardened runtime is on (`Dora.xcconfig`, `Dora/Dora.entitlements`): other programs can't load code into Dora or attach to her. A new kind of access, such as the camera, needs a line in the entitlements.
 
 ### Battery and screens
 
-While she waits for her name, the recogniser only gets sound when there is some (`Ears.offer`). Each drawn frame costs work in three processes, so the character draws about 15 a second when idle, 8 asleep and 60 when active (`pace` in `web-src/stage.src.js`; `Edith/web/stage.js` has the same change by hand). Test builds: `--wake-bench file`, `--speed App`, `--mic frames`, `--type file`.
+While she waits for her name, the recogniser only gets sound when there is some (`Ears.offer`). Each drawn frame costs work in three processes, so the character draws about 15 a second when idle, 8 asleep and 60 when active (`pace` in `web-src/stage.src.js`; `Dora/web/stage.js` has the same change by hand). Test builds: `--wake-bench file`, `--speed App`, `--mic frames`, `--type file`.
 
 A screenshot shows the screen with the front window, or `screen` 2, 3…; all clicks are worked out from that screen (`Hands.spot`). Voice files are checked against the publisher's checksums (`VoiceFetch.sums`, `build-voice.sh`).
 
 ### Icon and website
 
-`Edith/AppIcon.icon` opens in Apple's Icon Composer. `docs/icon.png`, `docs/favicon.png` and `docs/touch.png` are made from it.
+`Dora/AppIcon.icon` opens in Apple's Icon Composer. `docs/icon.png`, `docs/favicon.png` and `docs/touch.png` are made from it.
 
 The website is in `docs`, without a build step: `index.html`, `style.css`, `page.js`, and `pet.html` with the live character. Photographs may only be CC0 or public domain and get a line in `third-party/photos.md`. After a change to the styles or the script, raise the number after `?` in `index.html`. `docs/card.png` is the picture shown when somebody shares the link.
 
@@ -66,7 +68,7 @@ The website is in `docs`, without a build step: `index.html`, `style.css`, `page
 
 ### Voice
 
-Dora speaks with OmniVoice, which runs inside the app on this Mac: no key, account, credits or internet. `./build-voice.sh` prepares it once (install.sh calls it when needed). The voice model is free for non-commercial use. English is recognised by Apple's on-device speech recognition; Nepali and mixed speech by SraVaani, trained for Nepali with English words, which runs in the same engine (`EdithVoice hear`, `Scribe` in `Listener.swift`). Claude gets both versions when they differ. On 40 clips of real mixed talk Apple's recognisers got 8 mostly right, SraVaani 26. Which Claude model she thinks with is under [Speed](#speed).
+Dora speaks with OmniVoice, which runs inside the app on this Mac: no key, account, credits or internet. `./build-voice.sh` prepares it once (install.sh calls it when needed). The voice model is free for non-commercial use. English is recognised by Apple's on-device speech recognition; Nepali and mixed speech by SraVaani, trained for Nepali with English words, which runs in the same engine (`DoraVoice hear`, `Scribe` in `Listener.swift`). Claude gets both versions when they differ. On 40 clips of real mixed talk Apple's recognisers got 8 mostly right, SraVaani 26. Which Claude model she thinks with is under [Speed](#speed).
 
 ### Talking over Dora
 
@@ -86,7 +88,7 @@ Dora speaks with OmniVoice, which runs inside the app on this Mac: no key, accou
 
 ### Answering quickly, but not too early
 
-After about 0.2 seconds of quiet `Ears.look` asks Smart Turn (`EdithVoice hear`, 3 ms, from the sound itself) whether the sentence is finished. If it is, the request goes to Claude at once; if it is unsure, after 0.5 seconds; if it sounds unfinished, she asks again after 0.7 and then waits up to 2 seconds (`Ears.hold`). Nothing is shown or spoken while the user is still talking. If they go on (`goesOn`), the answer is dropped, the sound of both pieces is put together and recognised again as one sentence. The log line `turn finished? 0.93 after 0.24s of quiet` shows each decision.
+After about 0.2 seconds of quiet `Ears.look` asks Smart Turn (`DoraVoice hear`, 3 ms, from the sound itself) whether the sentence is finished. If it is, the request goes to Claude at once; if it is unsure, after 0.5 seconds; if it sounds unfinished, she asks again after 0.7 and then waits up to 2 seconds (`Ears.hold`). Nothing is shown or spoken while the user is still talking. If they go on (`goesOn`), the answer is dropped, the sound of both pieces is put together and recognised again as one sentence. The log line `turn finished? 0.93 after 0.24s of quiet` shows each decision.
 
 Words that are not for her leave no trace: no bubble, no thinking face (`shy`, `reveal`), and an interrupted reply goes on (`left`). Claude is told when another voice was heard in the last 20 seconds. What was heard is never shown.
 
@@ -101,7 +103,7 @@ Words that are not for her leave no trace: no bubble, no thinking face (`shy`, `
 ### Setting up, and whose voice she follows
 
 - A first start opens the setup window (`Setup.swift`): Claude Code, permissions, languages and voice, learning your voice, about you, first try. Later: Settings, You.
-- **Learn my voice** (`Owner.swift`): seven sentences, some from further away. Only 256 numbers per sentence are kept in `owner-voice.json`, never recordings. The model is in `Edith/speech/owner` (credits there) and runs on this Mac.
+- **Learn my voice** (`Owner.swift`): seven sentences, some from further away. Only 256 numbers per sentence are kept in `owner-voice.json`, never recordings. The model is in `Dora/speech/owner` (credits there) and runs on this Mac.
 - For a day she only notes who she thinks is speaking (`voice` lines in the log); then she follows only you. "Follow only my voice" in Settings, Voice, switches it by hand.
 - Other voices are ignored, except "stop" and "no". A yes to a risky step must clearly be yours. Holding the key, clicking and typing always work. If she ignored you, choose "“…” was me" in the menu within ten minutes.
 - It is a filter, not a lock: a recording or a very similar voice can fool it.
@@ -112,7 +114,7 @@ Words that are not for her leave no trace: no bubble, no thinking face (`shy`, `
 
 ### Feelings
 
-Claude marks how a sentence should feel (`[happy]`, `[excited]`, `[playful]`, `[gentle]`, plus rare sounds such as `[laugh]`). `Feeling.swift` reads the marks, `voices.json` holds a sample of each voice in each feeling, and `stage.src.js` (`edith.feel`) moves the face. Ordinary answers have no mark. `voice-samples` has one example of each.
+Claude marks how a sentence should feel (`[happy]`, `[excited]`, `[playful]`, `[gentle]`, plus rare sounds such as `[laugh]`). `Feeling.swift` reads the marks, `voices.json` holds a sample of each voice in each feeling, and `stage.src.js` (`dora.feel`) moves the face. Ordinary answers have no mark. `voice-samples` has one example of each.
 
 ### Speaking while she works
 
@@ -192,11 +194,11 @@ An order is already the yes; the owner should never have to say it twice (`Polic
 - **start:** a second Claude searches and reads the web, reads files and writes new files. It has no hands, and whatever would need a yes is refused and comes back in its result. It stops after twenty minutes.
 - **watch:** reads the newest lines of the record Claude Code keeps of a session, so the screen is not needed. It tells when the session has finished, asks something or was stopped, and once if nothing was written for ten minutes. A permission question of Claude Code itself is not in the record, so that is only a guess.
 - The result is told when nobody is talking and nothing they said is still being recognised (`App.bringNews`). Claude gets the details with the owner's next words.
-- Tests: `--job "task"`, `--watch folder` (`EDITH_SESSIONS` uses another folder), `EDITH_NEWS="words"` with `--rehearse`.
+- Tests: `--job "task"`, `--watch folder` (`DORA_SESSIONS` uses another folder), `DORA_NEWS="words"` with `--rehearse`.
 
 ### Speed
 
-Measured on 31 December 2026 with `--when` and `--understand` (each line shows the model, the seconds to the first word and the size of the conversation; `EDITH_MODEL=auto|opus|sonnet|haiku` chooses the model in TESTS builds).
+Measured on 31 December 2026 with `--when` and `--understand` (each line shows the model, the seconds to the first word and the size of the conversation; `DORA_MODEL=auto|opus|sonnet|haiku` chooses the model in TESTS builds).
 
 - **Automatic model** (`Brain.first`, `Brain.hard`): Sonnet begins, Opus takes over for drawing, after ten steps, two failed steps or an unfinished result, and the next request begins with Sonnet again. Changing over in the middle of a task costs next to nothing. A picture takes Sonnet about 1.1 s and Opus 1.9 s, with the same hits on a made-up screen.
 - **Not worth doing:** shorter instructions (0.07 s with Opus, nothing with Sonnet, because they are cached) and fewer voice steps for the first sentence (0.15 s, and rougher). Haiku was no quicker than Sonnet to the first word.
@@ -214,11 +216,11 @@ Measured on 31 December 2026 with `--when` and `--understand` (each line shows t
 
 ### Naming a song in the room
 
-- "What song is this?" / "यो कुन गीत हो?" listens through the microphone and names the song with title and singer (`Song.swift`, tool `what_song`). It uses the Shazam recognition built into macOS, through a small shortcut called "Dora song" ("Edith song" on Macs that added it before the new name), because Apple gives apps direct access only with a paid developer account. No key and no account; it needs the internet.
-- The first time, Dora opens the shortcut and you click Add Shortcut once. `Edith/song` holds the signed file; `song-src/make.py` writes the unsigned one, and `shortcuts sign --mode anyone` signs it.
+- "What song is this?" / "यो कुन गीत हो?" listens through the microphone and names the song with title and singer (`Song.swift`, tool `what_song`). It uses the Shazam recognition built into macOS, through a small shortcut called "Dora song", because Apple gives apps direct access only with a paid developer account. No key and no account; it needs the internet.
+- The first time, Dora opens the shortcut and you click Add Shortcut once. `Dora/song` holds the signed file; `song-src/make.py` writes the unsigned one, and `shortcuts sign --mode anyone` signs it.
 - She says nothing before she listens and lowers nothing, because both spoil the recording. The question ends as soon as it is asked (`Song.question`), so the singer's words cannot hold it open. If nothing is found, she says so and never guesses.
 - Only when asked: `Song.asks` checks the owner's own words, otherwise it is a question.
-- Her eight expressions are in `Edith/web/music.js`, which moves the parts that `stage.js` hands out in `window.parts`. `SongShow` picks them.
+- Her eight expressions are in `Dora/web/music.js`, which moves the parts that `stage.js` hands out in `window.parts`. `SongShow` picks them.
 - Tests: `--check-policy`, `--hand what_song '{}'`.
 
 ### Dora the Explorer

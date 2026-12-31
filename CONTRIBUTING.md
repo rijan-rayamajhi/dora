@@ -12,22 +12,20 @@ Leave private things out of issues: names, addresses, and lines of her log that 
 
 ## Setting up
 
-Install her as the [README](README.md#install) says.
+Build her as the [README](README.md#build-her-from-the-code) says.
 
 The first run builds the voice engine and downloads about 2.5 GB. Later runs are much faster. The script builds a test copy, runs the checks on it, and installs Dora in `~/Applications` only if they pass.
 
-**macOS asks for the permissions again after every build?** Without a developer certificate the app has no lasting identity. If you have one (a free Apple ID in Xcode is enough), make a file `Local.xcconfig` next to `Edith.xcconfig`; Git ignores it:
+**macOS asks for the permissions again after every build?** Without a developer certificate the app has no lasting identity. If you have one (a free Apple ID in Xcode is enough), make a file `Local.xcconfig` next to `Dora.xcconfig`; Git ignores it:
 
 ```
 CODE_SIGN_IDENTITY = Apple Development
 DEVELOPMENT_TEAM = YOURTEAMID
 ```
 
-**Why does so much say "Edith"?** That was her first name. The project, her folder and the app's id keep it, because changing them would cost people her memory and permissions. Everything a user can see says Dora.
-
 ## Finding your way
 
-[DEVELOPING.md](DEVELOPING.md) explains how each part works and why. In short, in `Edith/Sources`:
+[DEVELOPING.md](DEVELOPING.md) explains how each part works and why. In short, in `Dora/Sources`:
 
 | File | What it does |
 | --- | --- |

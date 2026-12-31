@@ -79,7 +79,7 @@ const w={sleep:0,think:0,work:0,ask:0,done:0,listen:0,wave:0,talk:0};
 const f={happy:0,excited:0,playful:0,gentle:0};let feeling='calm',felt=0;
 function setFeel(m){if(m!==feeling){feeling=m;felt=T}}
 function setMood(m){mood=m;since=T}
-function setCoat(n){const c=COATS[n];if(!c)return;for(const k in c)U[k].value.set(c[k]).convertLinearToSRGB();window.webkit?.messageHandlers?.edith?.postMessage('ready:'+n);document.title='ready:'+n}
+function setCoat(n){const c=COATS[n];if(!c)return;for(const k in c)U[k].value.set(c[k]).convertLinearToSRGB();window.webkit?.messageHandlers?.dora?.postMessage('ready:'+n);document.title='ready:'+n}
 function fit(){const W=innerWidth,H=innerHeight;gl.setSize(W,H,false);cam.aspect=W/H;const h=1.55,d=h/2/Math.tan(cam.fov*Math.PI/360);cam.position.set(0,.7+.35,d);cam.lookAt(0,.7,0);cam.updateProjectionMatrix()}
 addEventListener('resize',fit);fit();
 function step(dt){
@@ -119,6 +119,6 @@ const next=()=>{const g=pace();g>40?setTimeout(()=>requestAnimationFrame(loop),g
 const loop=n=>{const g=pace();if(g<40&&n-last<g){next();return}const dt=Math.min(.16,(n-last)/1000);last=n;step(dt);next()};
 // what music.js moves
 window.parts={pet:pet,squash:squash,head:head,arms:arms,feet:feet,ears:ears,tuft:tuft,tail:tail,eyes:eyes,shut:shut,happy:happy,brows:brows,smile:smile,mouth:mouth,shade:shade,U:U,scene:scene,front:front,put:at,tex:tex,Group:THREE.Group,Mesh:THREE.Mesh,Paint:THREE.MeshBasicMaterial,Solid:THREE.MeshStandardMaterial,Plane:THREE.PlaneGeometry,Sprite:THREE.Sprite,SpritePaint:THREE.SpriteMaterial};
-window.edith={load:setCoat,mood:setMood,feel:setFeel,talk:v=>{talking=v},look:(x,y)=>{look=[x,y]},kick:()=>{kick=1}};
+window.dora={load:setCoat,mood:setMood,feel:setFeel,talk:v=>{talking=v},look:(x,y)=>{look=[x,y]},kick:()=>{kick=1}};
 requestAnimationFrame(loop);
-if(window.webkit?.messageHandlers?.edith)setCoat('midnight');
+if(window.webkit?.messageHandlers?.dora)setCoat('midnight');

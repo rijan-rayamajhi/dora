@@ -106,7 +106,7 @@ enum Lines {
             c.setFillColor(.white); c.fill(CGRect(x: 0, y: 0, width: W, height: H)); c.interpolationQuality = .high; c.draw(im, in: CGRect(x: 0, y: 0, width: W, height: H)) }
         return px
     }
-    /// The generator of "Informative Drawings"; see Edith/draw/CREDITS.md. 0 is paper, 1 is ink.
+    /// The generator of "Informative Drawings"; see Dora/draw/CREDITS.md. 0 is paper, 1 is ink.
     static func net(_ im: CGImage, _ W: Int, _ H: Int) throws -> [Float] {
         guard let u = Bundle.main.url(forResource: "lines", withExtension: "bin", subdirectory: "draw"), let raw = try? Data(contentsOf: u), let dev = MTLCreateSystemDefaultDevice(), let queue = dev.makeCommandQueue() else { throw Problem(m: "The part that turns photos into lines is missing.") }
         let g = MPSGraph(); var at = 0

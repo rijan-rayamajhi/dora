@@ -88,7 +88,7 @@ extension Hands {
     private func sharp(_ r: CGRect) throws -> CGImage {
         guard CGPreflightScreenCaptureAccess() else { throw Fail(m: "Dora does not have Screen Recording permission yet.") }
         guard r.width > 40, r.height > 40 else { throw Fail(m: "That part of the screen is too small to draw from. Open the photo bigger first.") }
-        let u = FileManager.default.temporaryDirectory.appendingPathComponent("edith-\(UUID().uuidString).png"); defer { try? FileManager.default.removeItem(at: u) }
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent("dora-\(UUID().uuidString).png"); defer { try? FileManager.default.removeItem(at: u) }
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-R", "\(Int(r.minX)),\(Int(r.minY)),\(Int(r.width)),\(Int(r.height))", u.path]; try p.run(); p.waitUntilExit()
         guard let d = try? Data(contentsOf: u), let src = CGImageSourceCreateWithData(d as CFData, nil), let im = CGImageSourceCreateImageAtIndex(src, 0, nil) else { throw Fail(m: "Could not see that part of the screen.") }; return im
     }
@@ -356,7 +356,7 @@ extension Hands {
     }
     #if TESTS
     /// Trying out other pens: speed, rest before and after a line in milliseconds.
-    static let pen = ProcessInfo.processInfo.environment["EDITH_PEN"]?.split(separator: ",").compactMap { Double($0) } ?? []
+    static let pen = ProcessInfo.processInfo.environment["DORA_PEN"]?.split(separator: ",").compactMap { Double($0) } ?? []
     #else
     static let pen: [Double] = []
     #endif

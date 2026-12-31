@@ -48,7 +48,7 @@ enum Explore {
         out.append("Running without a restart for \(Int(ProcessInfo.processInfo.systemUptime / 86400)) days")
         // what they use and work on
         var used: [(String, Int)] = []
-        for d in ["/Applications", "/System/Applications", "/System/Applications/Utilities", "/Applications/Utilities", Store.home + "/Applications"] { for n in (try? f.contentsOfDirectory(atPath: d)) ?? [] where n.hasSuffix(".app") && !["Dora.app", "Edith.app"].contains(n) {
+        for d in ["/Applications", "/System/Applications", "/System/Applications/Utilities", "/Applications/Utilities", Store.home + "/Applications"] { for n in (try? f.contentsOfDirectory(atPath: d)) ?? [] where n.hasSuffix(".app") && !["Dora.app", Before.name + ".app"].contains(n) {
             let p = d + "/" + n; if let u = item(p, "kMDItemLastUsedDate") as? Date, now.timeIntervalSince(u) < 14 * 86400, let c = item(p, "kMDItemUseCount") as? Int { used.append((String(n.dropLast(4)), c)) } } }
         if !used.isEmpty { out.append("Most used apps, of those used in the last two weeks: " + used.sorted { $0.1 > $1.1 }.prefix(8).map(\.0).joined(separator: ", ")) }
         var works: [(String, Date)] = []

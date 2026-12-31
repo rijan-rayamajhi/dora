@@ -1,15 +1,18 @@
 #!/bin/sh
 # Prepares Dora's built-in voice. Needed once; install.sh calls it only when something is missing.
 set -e; cd "$(dirname "$0")"
-if [ ! -x Edith/speech/EdithVoice ]; then
+if [ ! -x Dora/speech/DoraVoice ]; then
   echo "Building the voice engine (once, about 15 minutes)…"
-  B="${EDITH_VOICE_BUILD:-${TMPDIR:-/tmp}/edith-voice-build}"
-  (cd voice-src && xcodebuild -scheme EdithVoice -configuration Release -destination 'platform=macOS,arch=arm64' -derivedDataPath "$B" -skipMacroValidation build -quiet)
+  B="${DORA_VOICE_BUILD:-${TMPDIR:-/tmp}/dora-voice-build}"
+  (cd voice-src && xcodebuild -scheme DoraVoice -configuration Release -destination 'platform=macOS,arch=arm64' -derivedDataPath "$B" -skipMacroValidation build -quiet)
   R="$B/Build/Products/Release"
-  cp "$R/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib" Edith/speech/mlx.metallib
-  cp "$R/EdithVoice" Edith/speech/EdithVoice
+  cp "$R/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib" Dora/speech/mlx.metallib
+  cp "$R/DoraVoice" Dora/speech/DoraVoice
 fi
-D="$HOME/Library/Application Support/Edith/voice-model/hub/mlx-audio/mlx-community_OmniVoice-bf16"
+# A Mac with her earlier version already has the voice.
+H="$HOME/Library/Application Support"
+if [ -d "$H/Edith/voice-model" ] && [ ! -d "$H/Dora/voice-model" ]; then mkdir -p "$H/Dora"; cp -cR "$H/Edith/voice-model" "$H/Dora/voice-model"; fi
+D="$HOME/Library/Application Support/Dora/voice-model/hub/mlx-audio/mlx-community_OmniVoice-bf16"
 if [ ! -f "$D/.mlx-audio-snapshot.json" ]; then
   echo "Downloading the voice (1.6 GB, once)…"; mkdir -p "$D/audio_tokenizer"
   V=8fb0b754cad788aaefec690cd55c207e8a628f85
@@ -32,7 +35,7 @@ SUMS
 fi
 
 # Her ear for Nepali mixed with English (SraVaani, 0.9 GB, once).
-E="$HOME/Library/Application Support/Edith/voice-model/ear"; mkdir -p "$E"
+E="$HOME/Library/Application Support/Dora/voice-model/ear"; mkdir -p "$E"
 if [ ! -f "$E/model.safetensors" ]; then
   for f in config.json model.safetensors; do curl -fL --progress-bar "https://huggingface.co/officialuser/sravaani-nepali-english-codemix-asr-MLX/resolve/eb11dc96170d9bc122bc5f45785dc13dac0e3edf/$f" -o "$E/$f.part"; done
   (cd "$E" && shasum -a 256 -c - >/dev/null) <<'SUMS' || { echo "The ear arrived damaged. Run this again."; rm -f "$E/config.json.part" "$E/model.safetensors.part"; exit 1; }
@@ -43,7 +46,7 @@ SUMS
 fi
 
 # Smart Turn: hears whether a sentence is finished (32 MB, part of the app).
-U=Edith/speech/turn; mkdir -p "$U"
+U=Dora/speech/turn; mkdir -p "$U"
 if [ ! -f "$U/model.safetensors" ]; then
   for f in config.json model.safetensors; do curl -fL --progress-bar "https://huggingface.co/mlx-community/smart-turn-v3/resolve/74af1538ebace37b0fcc667a6a8a3d902d73eee0/$f" -o "$U/$f.part"; done
   (cd "$U" && shasum -a 256 -c - >/dev/null) <<'SUMS' || { echo "Smart Turn arrived damaged. Run this again."; rm -f "$U"/*.part; exit 1; }

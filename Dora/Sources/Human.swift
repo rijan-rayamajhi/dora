@@ -38,22 +38,22 @@ final class Human {
             let d = hypot(e.getDoubleValueField(.mouseEventDeltaX), e.getDoubleValueField(.mouseEventDeltaY))
             lock.withLock { if now.timeIntervalSince(travelFrom) > 0.6 { travelFrom = now; travelled = 0 }; travelled += d; if travelled >= 25 { movedAt = now } }
         case .leftMouseDown, .rightMouseDown:
-            if Human.overEdith(e.location) { return } // her own Yes button or bubble
+            if Human.overDora(e.location) { return } // her own Yes button or bubble
             lock.withLock { actedAt = now; clicked = (now, e.location) }
         case .keyDown:
             if e.flags.contains(.maskControl) && e.flags.contains(.maskAlternate) { return } // her own shortcuts
-            if Human.typingToEdith() { return }
+            if Human.typingToDora() { return }
             lock.withLock { actedAt = now }
         default: lock.withLock { actedAt = now }
         }
     }
     private static func windows() -> [[String: Any]] { CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? [] }
     private static func mine(_ w: [String: Any]) -> Bool { NSRunningApplication(processIdentifier: w[kCGWindowOwnerPID as String] as? Int32 ?? 0)?.bundleIdentifier == Hands.me }
-    private static func overEdith(_ p: CGPoint) -> Bool {
+    private static func overDora(_ p: CGPoint) -> Bool {
         windows().contains { w in guard (w[kCGWindowName as String] as? String) != Pointer.name, let d = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: d) else { return false }; return r.contains(p) && mine(w) }
     }
     /// Her typing bar is open: a taller key window of hers has the keyboard. The app keeps this up to date for the tools.
-    private static func typingToEdith() -> Bool { FileManager.default.fileExists(atPath: typingFlag.path) }
+    private static func typingToDora() -> Bool { FileManager.default.fileExists(atPath: typingFlag.path) }
     static let typingFlag = Store.dir.appendingPathComponent(".typing")
 
     var last: Date { lock.withLock { max(movedAt, actedAt) } }

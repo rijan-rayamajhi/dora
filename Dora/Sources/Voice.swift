@@ -3,7 +3,7 @@ import AVFoundation
 /// Runs Dora's own voice engine, which works entirely on this Mac: no account, no key, no internet.
 final class VoiceBox {
     static let folder = Bundle.main.resourceURL!.appendingPathComponent("speech"), models = Store.dir.appendingPathComponent("voice-model")
-    static var ready: Bool { FileManager.default.isExecutableFile(atPath: folder.appendingPathComponent("EdithVoice").path) && FileManager.default.fileExists(atPath: models.appendingPathComponent("hub/mlx-audio/mlx-community_OmniVoice-bf16/model.safetensors").path) }
+    static var ready: Bool { FileManager.default.isExecutableFile(atPath: folder.appendingPathComponent("DoraVoice").path) && FileManager.default.fileExists(atPath: models.appendingPathComponent("hub/mlx-audio/mlx-community_OmniVoice-bf16/model.safetensors").path) }
     var onSound: (Int, Data) -> Void = { _, _ in }, onGone: () -> Void = {}
     var running: Bool { proc?.isRunning == true }
     private var proc: Process?, input: FileHandle?, epoch = 0, idle: Timer?
@@ -13,7 +13,7 @@ final class VoiceBox {
         if proc?.isRunning == true { return true }
         guard VoiceBox.ready else { return false }
         epoch += 1; let mine = epoch, p = Process(), i = Pipe(), o = Pipe()
-        p.executableURL = VoiceBox.folder.appendingPathComponent("EdithVoice"); p.standardInput = i; p.standardOutput = o; p.standardError = FileHandle.nullDevice
+        p.executableURL = VoiceBox.folder.appendingPathComponent("DoraVoice"); p.standardInput = i; p.standardOutput = o; p.standardError = FileHandle.nullDevice
         p.environment = ["HOME": Store.home, "HF_HOME": VoiceBox.models.path, "HF_HUB_CACHE": VoiceBox.models.appendingPathComponent("hub").path, "HF_HUB_OFFLINE": "1", "TMPDIR": NSTemporaryDirectory()]
         do { try p.run() } catch { return false }
         proc = p; input = i.fileHandleForWriting; signal(SIGPIPE, SIG_IGN); let h = o.fileHandleForReading
@@ -98,7 +98,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
     /// How carefully the first sentence is made: fewer steps sound sooner and rougher.
     static var opening: Int {
         #if TESTS
-        if let n = ProcessInfo.processInfo.environment["EDITH_STEPS"].flatMap(Int.init) { return n }
+        if let n = ProcessInfo.processInfo.environment["DORA_STEPS"].flatMap(Int.init) { return n }
         #endif
         return 12
     }

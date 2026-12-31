@@ -1,11 +1,11 @@
 (function(){
-  var box=document.getElementById('edith'),bubble=document.getElementById('bubble'),pet=box.querySelector('iframe'),ready=false,timer,tick,audio,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var box=document.getElementById('dora'),bubble=document.getElementById('bubble'),pet=box.querySelector('iframe'),ready=false,timer,tick,audio,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
   function tell(){if(ready)pet.contentWindow.postMessage([].slice.call(arguments),'*')}
   function say(text,secs,lang){clearTimeout(timer);bubble.textContent=text;bubble.lang=lang||'en';bubble.hidden=!text;busy();if(text)timer=setTimeout(function(){bubble.hidden=true;busy();tell('mood','idle')},(secs||4)*1000)}
   var speak=say;
   function busy(){box.classList.toggle('busy',!bubble.hidden||!!audio)} // on a phone she only appears when she has something to say
   function quiet(){clearInterval(tick);if(audio){audio.pause();audio=null}tell('talk',false);tell('feel','calm');document.querySelectorAll('.playing').forEach(function(b){b.classList.remove('playing')});busy()}
-  addEventListener('message',function(e){if(e.source!==pet.contentWindow||e.data!=='edith-ready')return;ready=true;tell('mood','wave');say('Hi! I’m Dora.',2);setTimeout(function(){if(!touched&&!away)run('tidy')},2200)});
+  addEventListener('message',function(e){if(e.source!==pet.contentWindow||e.data!=='dora-ready')return;ready=true;tell('mood','wave');say('Hi! I’m Dora.',2);setTimeout(function(){if(!touched&&!away)run('tidy')},2200)});
 
   // The drawn desktop. Each request is a little play; a new one stops the one before.
   var $=function(q){return document.querySelector(q)},all=function(q){return [].slice.call(document.querySelectorAll(q))};

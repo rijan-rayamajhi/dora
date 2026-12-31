@@ -112,12 +112,12 @@ final class Listener {
 final class Scribe {
     static let shared = Scribe(), dir = VoiceBox.models.appendingPathComponent("ear")
     static var here: Bool { FileManager.default.fileExists(atPath: dir.appendingPathComponent("model.safetensors").path) }
-    static var ready: Bool { here && Store.bool("nepali", true) && FileManager.default.isExecutableFile(atPath: VoiceBox.folder.appendingPathComponent("EdithVoice").path) }
+    static var ready: Bool { here && Store.bool("nepali", true) && FileManager.default.isExecutableFile(atPath: VoiceBox.folder.appendingPathComponent("DoraVoice").path) }
     /// While she waits for her name it stays loaded, so the first sentence is understood at once.
     var stay = false
     /// A small model (Smart Turn) that hears from the voice itself whether somebody has finished or is only thinking.
     static let turnDir = VoiceBox.folder.appendingPathComponent("turn")
-    static let sense = FileManager.default.fileExists(atPath: turnDir.appendingPathComponent("model.safetensors").path) && FileManager.default.isExecutableFile(atPath: VoiceBox.folder.appendingPathComponent("EdithVoice").path)
+    static let sense = FileManager.default.fileExists(atPath: turnDir.appendingPathComponent("model.safetensors").path) && FileManager.default.isExecutableFile(atPath: VoiceBox.folder.appendingPathComponent("DoraVoice").path)
     private var proc: Process?, input: FileHandle?, epoch = 0, idle: Timer?, last = 0, awake = false, withEar = false, usedAt = Date.distantPast, waiting: [Int: (String?, Double) -> Void] = [:]
     private let sending = DispatchQueue(label: "scribe")
     /// Loaded while a conversation goes on, and put away after some quiet minutes.
@@ -126,7 +126,7 @@ final class Scribe {
         idle?.invalidate(); idle = Timer.scheduledTimer(withTimeInterval: 1200, repeats: false) { [weak self] _ in if self?.stay == false { self?.close() } }
         if proc?.isRunning == true { return true }
         awake = false; epoch += 1; let mine = epoch, p = Process(), i = Pipe(), o = Pipe()
-        p.executableURL = VoiceBox.folder.appendingPathComponent("EdithVoice"); withEar = ear; p.arguments = ["hear", ear ? Scribe.dir.path : "-"] + (Scribe.sense ? [Scribe.turnDir.path] : []); p.standardInput = i; p.standardOutput = o; p.standardError = FileHandle.nullDevice
+        p.executableURL = VoiceBox.folder.appendingPathComponent("DoraVoice"); withEar = ear; p.arguments = ["hear", ear ? Scribe.dir.path : "-"] + (Scribe.sense ? [Scribe.turnDir.path] : []); p.standardInput = i; p.standardOutput = o; p.standardError = FileHandle.nullDevice
         p.environment = ["HOME": Store.home, "TMPDIR": NSTemporaryDirectory()]
         do { try p.run() } catch { Store.log("error", "own ear: \(error.localizedDescription)"); return false }
         proc = p; input = i.fileHandleForWriting; signal(SIGPIPE, SIG_IGN); let h = o.fileHandleForReading

@@ -102,10 +102,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         voice.onStart = { [weak self] in Hush.shared.start(); self?.song.speaking(); self?.trip.found(); if let s = self, s.brain.busy || s.spokeReply { if s.soundAt == nil { s.soundAt = Date() }; s.timing(String(format: "first sound %.1fs after the request", Date().timeIntervalSince(s.askedAt))) }; 
             guard let s = self else { return }
             if s.ears.duplex { if s.ears.hearing { s.ears.talking = true; s.interrupted() } else { s.ears.talking = true } } else { s.ears.muted = true } // without echo cancelling she can't listen while talking
-            if !s.voice.paused { s.pet.js("edith.talk(true)") } }
-        voice.onFeel = { [weak self] f in self?.pet.js("edith.feel('\(f.rawValue)')") }
-        voice.onWord = { [weak self] in self?.pet.js("edith.kick()") }
-        voice.onEnd = { [weak self] in self?.repliedAt = Date(); self?.pet.js("edith.talk(false)")
+            if !s.voice.paused { s.pet.js("dora.talk(true)") } }
+        voice.onFeel = { [weak self] f in self?.pet.js("dora.feel('\(f.rawValue)')") }
+        voice.onWord = { [weak self] in self?.pet.js("dora.kick()") }
+        voice.onEnd = { [weak self] in self?.repliedAt = Date(); self?.pet.js("dora.talk(false)")
             if let s = self, s.ears.talking {
                 let nod = s.ears.lateNod(), asked = s.voice.script.trimmingCharacters(in: .whitespaces).hasSuffix("?"); s.ears.talking = false
                 if let nod, let c = m.choice, s.brain.busy, s.mayApprove(s.ears.whoNow()), Date().timeIntervalSince(s.choiceAt) > 0.5, Manners.reply([nod], about: s.about) == .yes { s.ears.restart(); s.agreed(c); return }
@@ -136,7 +136,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let i = testArgs.firstIndex(of: "--rehearse") {
             pet.takesKeys = false; pet.onReady = {}; brain.remember = false; Brain.practice = testArgs.contains("--practice"); let act = brain.onTool; brain.onTool = { [weak self] n, i in print(String(format: "step after %.1fs: ", Date().timeIntervalSince(self?.askedAt ?? Date())) + n + " " + Policy.detail(n, i).prefix(90).replacingOccurrences(of: "\n", with: " ")); act(n, i) }; voice.volume = 0; ears.fromFile = true; for w in [pet.win, pet.bubble] as [NSWindow] { w.ignoresMouseEvents = true; w.alphaValue = 0 }; timing = { print($0) }; let t0 = Date(); ears.trace = { print(String(format: "%.1f ", Date().timeIntervalSince(t0)) + $0) }; Hush.shared.trace = { print(String(format: "%.1f ", Date().timeIntervalSince(t0)) + $0) }; let shown = pet.model.$text.sink { print(String(format: "%.1f bubble: ", Date().timeIntervalSince(t0)) + $0.prefix(60)) }; let bars = pet.model.$wave.combineLatest(pet.model.$hearing).removeDuplicates { $0 == $1 }.sink { print(String(format: "%.1f bars: ", Date().timeIntervalSince(t0)) + ($0 || $1 ? "shown\($1 ? " over her words" : "")" : "away")) }; objc_setAssociatedObject(self, "bars", bars, .OBJC_ASSOCIATION_RETAIN); objc_setAssociatedObject(self, "shown", shown, .OBJC_ASSOCIATION_RETAIN); let part = ears.onPartial; ears.onPartial = { print(String(format: "%.1f heard so far: ", Date().timeIntervalSince(t0)) + $0); part($0) }; let got = ears.onCommand; ears.onCommand = { print(String(format: "%.1f heard: ", Date().timeIntervalSince(t0)) + $0.text); got($0) }; let shut = ears.onClosed; ears.onClosed = { print(String(format: "%.1f stopped listening", Date().timeIntervalSince(t0))); shut() }; let say = voice.onStart; voice.onStart = { print(String(format: "%.1f she talks", Date().timeIntervalSince(t0))); say() }; let ended = voice.onEnd; voice.onEnd = { print(String(format: "%.1f she stops", Date().timeIntervalSince(t0))); ended() }; brain.warm(); voice.warm()
             let files = Array(testArgs[(i + 1)...].prefix { !$0.hasPrefix("--") })
-            if let t = ProcessInfo.processInfo.environment["EDITH_NEWS"] { DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.jobs.onNews(t, "Background job 1 ended. " + t, false) } }
+            if let t = ProcessInfo.processInfo.environment["DORA_NEWS"] { DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.jobs.onNews(t, "Background job 1 ended. " + t, false) } }
             ears.permitted { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 6) { guard let s = self else { return }; s.ears.wakeWanted = true; Checks.play(files, into: s.ears, tail: 14) { DispatchQueue.main.async { s.brain.shutdown(); s.voice.box.close(); exit(0) } } } }
             return
         }
@@ -193,9 +193,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Someone cut in: stop talking at once and listen, but remember where she was.
     private func interrupted() {
         guard voice.speaking else { return }
-        bars(); voice.hold(); cut = voice.progress; timing("interrupted after: \(cut!.said.suffix(60))"); pet.js("edith.talk(false)"); pet.mood("listen")
+        bars(); voice.hold(); cut = voice.progress; timing("interrupted after: \(cut!.said.suffix(60))"); pet.js("dora.talk(false)"); pet.mood("listen")
     }
-    private func carryOn() { unheard(); cut = nil; ears.talking = false; ears.talking = true; pet.mood("talk"); pet.js("edith.talk(true)"); voice.resume() }
+    private func carryOn() { unheard(); cut = nil; ears.talking = false; ears.talking = true; pet.mood("talk"); pet.js("dora.talk(true)"); voice.resume() }
     /// When the current question was put, and whether her last reply needs an answer.
     private var choiceAt = Date.distantPast, awaiting = false
     /// The question as spoken, what it is about, whether somebody was in the middle of a sentence when it came, and a number that changes with every answer.
@@ -234,7 +234,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if newsTimer == nil { newsTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.bringNews() } }
         let m = pet.model
         guard !brain.busy, brain.guest == nil, !voice.speaking, m.choice == nil, !ears.hearing, !ears.goingOn, part == nil, m.draft.isEmpty, !Mac.locked, Date().timeIntervalSince(repliedAt) > 1.5, Date().timeIntervalSince(stirred) > (unsettled ? 20 : 3) else { return }
-        let (say, ne) = waitingNews.removeFirst(); nepaliNow = ne; timing("job news: \(say.prefix(80))"); Store.log("edith", "(a background job) " + say)
+        let (say, ne) = waitingNews.removeFirst(); nepaliNow = ne; timing("job news: \(say.prefix(80))"); Store.log("dora", "(a background job) " + say)
         m.wave = false; m.hearing = false; m.text = App.friendly(say); pet.mood("done"); pet.show(max(8, Double(say.count) / 11)); rest(); if speak { voice.say(App.friendly(say)) }
     }
 
@@ -705,8 +705,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let grab = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImageFromArray").map { unsafeBitCast($0, to: Grab.self) }
         func at(_ x: CGFloat, _ y: CGFloat) { pet.win.setFrameOrigin(NSPoint(x: x, y: y)) }
         let steps: [(String, () -> Void)] = [
-            ("reply", { at(v.midX, v.midY - 150); m.text = "You have 14 files there. The newest is invoice-december.pdf from this morning."; self.pet.mood("talk"); self.pet.js("edith.talk(true)") }),
-            ("short", { at(v.maxX - W, v.midY - 150); m.text = "All done!"; self.pet.js("edith.talk(false)"); self.pet.mood("done") }),
+            ("reply", { at(v.midX, v.midY - 150); m.text = "You have 14 files there. The newest is invoice-december.pdf from this morning."; self.pet.mood("talk"); self.pet.js("dora.talk(true)") }),
+            ("short", { at(v.maxX - W, v.midY - 150); m.text = "All done!"; self.pet.js("dora.talk(false)"); self.pet.mood("done") }),
             ("ask", { at(v.minX, v.midY - 150); m.text = ""; m.choice = .init(title: "Delete old-invoices?", why: "To clear out the invoices you no longer need", detail: "rm -r ~/Documents/old-invoices", yes: "Yes", no: "No") { _ in }; self.pet.mood("ask") }),
             ("top", { at(v.midX, v.maxY - H); m.choice = nil; m.text = "Dark mode is on."; self.pet.mood("idle") }),
             ("dots", { at(v.midX, v.midY - 150); m.text = ""; m.wave = true }),

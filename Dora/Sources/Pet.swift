@@ -31,14 +31,14 @@ struct PetFace: NSViewRepresentable {
     var mood: String
     final class Keeper: NSObject, WKScriptMessageHandler {
         var web: WKWebView?, mood = "idle", ready = false
-        func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) { guard !ready else { return }; ready = true; js("edith.load('\(Store.d.string(forKey: "coat") ?? "midnight")')"); set(mood) }
-        func set(_ m: String) { mood = m; if ready { js("edith.mood('\(m)')") } }
+        func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) { guard !ready else { return }; ready = true; js("dora.load('\(Store.d.string(forKey: "coat") ?? "midnight")')"); set(mood) }
+        func set(_ m: String) { mood = m; if ready { js("dora.mood('\(m)')") } }
         private func js(_ s: String) { web?.evaluateJavaScript(s + ";0", completionHandler: nil) }
     }
     func makeCoordinator() -> Keeper { Keeper() }
     func makeNSView(context x: Context) -> WKWebView {
-        let c = WKWebViewConfiguration(); c.setURLSchemeHandler(Files(), forURLScheme: "edith"); c.userContentController.add(x.coordinator, name: "edith")
-        let w = WKWebView(frame: .zero, configuration: c); w.setValue(false, forKey: "drawsBackground"); x.coordinator.web = w; w.load(URLRequest(url: URL(string: "edith://app/index.html")!)); return w
+        let c = WKWebViewConfiguration(); c.setURLSchemeHandler(Files(), forURLScheme: "dora"); c.userContentController.add(x.coordinator, name: "dora")
+        let w = WKWebView(frame: .zero, configuration: c); w.setValue(false, forKey: "drawsBackground"); x.coordinator.web = w; w.load(URLRequest(url: URL(string: "dora://app/index.html")!)); return w
     }
     func updateNSView(_ w: WKWebView, context x: Context) { if x.coordinator.mood != mood { x.coordinator.set(mood) } }
     static func dismantleNSView(_ w: WKWebView, coordinator: Keeper) { w.configuration.userContentController.removeAllScriptMessageHandlers() }
@@ -60,17 +60,17 @@ final class Pet: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]; return p
         }
         win = panel(NSPanel.self); bubble = panel(KeyPanel.self); bubble.becomesKeyOnlyIfNeeded = true
-        let c = WKWebViewConfiguration(); c.setURLSchemeHandler(Files(), forURLScheme: "edith")
+        let c = WKWebViewConfiguration(); c.setURLSchemeHandler(Files(), forURLScheme: "dora")
         web = WKWebView(frame: win.contentView!.bounds, configuration: c); host = ClickHost(rootView: BubbleView(m: model))
         super.init()
-        c.userContentController.add(self, name: "edith"); web.navigationDelegate = self
+        c.userContentController.add(self, name: "dora"); web.navigationDelegate = self
         web.autoresizingMask = [.width, .height]; web.setValue(false, forKey: "drawsBackground"); win.contentView!.addSubview(web)
         touch.frame = web.frame; touch.autoresizingMask = [.width, .height]; win.contentView!.addSubview(touch)
         touch.click = click; touch.menuFor = menu; touch.moved = { [weak self] in self?.place() }
         touch.dropped = { [weak self] in guard let f = self?.win.frame else { return }; Store.d.set([f.maxX, f.minY], forKey: "place") }
         bubble.contentView = host
         resize(Store.d.object(forKey: "size") as? Int ?? 150)
-        web.load(URLRequest(url: URL(string: "edith://app/index.html")!)); win.orderFrontRegardless()
+        web.load(URLRequest(url: URL(string: "dora://app/index.html")!)); win.orderFrontRegardless()
         follow()
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in guard let s = self else { return }; s.resize(Int(s.win.frame.height)) }
     }
@@ -84,10 +84,10 @@ final class Pet: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         win.setFrame(f, display: true); place()
     }
     func js(_ s: String) { if ready { web.evaluateJavaScript(s + ";0", completionHandler: nil) } else { queue.append(s) } }
-    func mood(_ m: String) { feeling = m; if m != "sleep" { lastMouse = NSPoint(x: -1, y: -1); looked = NSPoint(x: 9, y: 9) }; js("edith.mood('\(m)')") }
+    func mood(_ m: String) { feeling = m; if m != "sleep" { lastMouse = NSPoint(x: -1, y: -1); looked = NSPoint(x: 9, y: 9) }; js("dora.mood('\(m)')") }
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
         guard !ready else { return }
-        ready = true; js("edith.load('\(Store.d.string(forKey: "coat") ?? "midnight")')"); queue.forEach(js); queue = []; onReady()
+        ready = true; js("dora.load('\(Store.d.string(forKey: "coat") ?? "midnight")')"); queue.forEach(js); queue = []; onReady()
     }
     // If the drawing process ever dies, bring Dora back.
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) { ready = false; onReady = {}; web.reload() }
@@ -104,7 +104,7 @@ final class Pet: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         if NSEvent.pressedMouseButtons == 0 { win.ignoresMouseEvents = !body.contains(p) }
         let l = NSPoint(x: max(-1, min(1, (p.x - f.midX) / 500)), y: max(-1, min(1, (p.y - f.midY) / 400)))
         guard feeling != "sleep", hypot(l.x - looked.x, l.y - looked.y) > 0.015 else { return } // closed eyes follow nothing
-        looked = l; js("edith.look(\(l.x),\(l.y))")
+        looked = l; js("dora.look(\(l.x),\(l.y))")
     }
     /// Shows whatever the model holds. `for` seconds, or until changed when nil.
     func show(_ secs: Double? = nil) {

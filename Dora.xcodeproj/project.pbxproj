@@ -3,22 +3,22 @@
 	archiveVersion = 1; classes = {}; objectVersion = 77;
 	objects = {
 		A1 /* Dora.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Dora.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		A2 /* Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Edith/Sources; sourceTree = "<group>"; };
-		A3 /* web */ = {isa = PBXFileReference; lastKnownFileType = folder; name = web; path = Edith/web; sourceTree = "<group>"; };
-		A7 /* speech */ = {isa = PBXFileReference; lastKnownFileType = folder; name = speech; path = Edith/speech; sourceTree = "<group>"; };
-		AD /* draw */ = {isa = PBXFileReference; lastKnownFileType = folder; name = draw; path = Edith/draw; sourceTree = "<group>"; };
+		A2 /* Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Dora/Sources; sourceTree = "<group>"; };
+		A3 /* web */ = {isa = PBXFileReference; lastKnownFileType = folder; name = web; path = Dora/web; sourceTree = "<group>"; };
+		A7 /* speech */ = {isa = PBXFileReference; lastKnownFileType = folder; name = speech; path = Dora/speech; sourceTree = "<group>"; };
+		AD /* draw */ = {isa = PBXFileReference; lastKnownFileType = folder; name = draw; path = Dora/draw; sourceTree = "<group>"; };
 		A8 = {isa = PBXBuildFile; fileRef = A7; };
 		AE = {isa = PBXBuildFile; fileRef = AD; };
-		F81 /* song */ = {isa = PBXFileReference; lastKnownFileType = folder; name = song; path = Edith/song; sourceTree = "<group>"; };
+		F81 /* song */ = {isa = PBXFileReference; lastKnownFileType = folder; name = song; path = Dora/song; sourceTree = "<group>"; };
 		F82 = {isa = PBXBuildFile; fileRef = F81; };
-		F91 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIcon.icon; path = Edith/AppIcon.icon; sourceTree = "<group>"; };
+		F91 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIcon.icon; path = Dora/AppIcon.icon; sourceTree = "<group>"; };
 		F92 = {isa = PBXBuildFile; fileRef = F91; };
 		A4 = {isa = PBXBuildFile; fileRef = A3; };
 		A5 = {isa = PBXGroup; children = (A2, A3, A7, AD, F81, F91, A6); sourceTree = "<group>"; };
 		A6 /* Products */ = {isa = PBXGroup; children = (A1); name = Products; sourceTree = "<group>"; };
 		B1 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		B2 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A4, A8, AE, F82, F92); runOnlyForDeploymentPostprocessing = 0; };
-		C1 /* Edith */ = {isa = PBXNativeTarget; buildConfigurationList = D1; buildPhases = (B1, B2); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A2); name = Edith; productName = Edith; productReference = A1; productType = "com.apple.product-type.application"; };
+		C1 /* Dora */ = {isa = PBXNativeTarget; buildConfigurationList = D1; buildPhases = (B1, B2); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A2); name = Dora; productName = Dora; productReference = A1; productType = "com.apple.product-type.application"; };
 		C2 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2700; }; buildConfigurationList = D2; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = A5; preferredProjectObjectVersion = 77; productRefGroup = A6; projectDirPath = ""; projectRoot = ""; targets = (C1); };
 		D1 = {isa = XCConfigurationList; buildConfigurations = (E1, E2); defaultConfigurationName = Release; };
 		D2 = {isa = XCConfigurationList; buildConfigurations = (E3, E4); defaultConfigurationName = Release; };
@@ -26,7 +26,7 @@
 		E2 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {PRODUCT_NAME = Dora; }; name = Release; };
 		E3 /* Debug */ = {isa = XCBuildConfiguration; baseConfigurationReference = F1; buildSettings = {ONLY_ACTIVE_ARCH = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; name = Debug; };
 		E4 /* Release */ = {isa = XCBuildConfiguration; baseConfigurationReference = F1; buildSettings = {SWIFT_OPTIMIZATION_LEVEL = "-O"; SWIFT_COMPILATION_MODE = wholemodule; }; name = Release; };
-		F1 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Edith.xcconfig; sourceTree = "<group>"; };
+		F1 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Dora.xcconfig; sourceTree = "<group>"; };
 	};
 	rootObject = C2;
 }

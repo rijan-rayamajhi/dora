@@ -10,7 +10,7 @@ struct Ask: Decodable { let id: Int, voice: String, text: String, nepali: Bool, 
 struct Recipe: Decodable { let transcript: String, codes: [[Int32]] }
 
 let out = FileHandle(fileDescriptor: dup(1)); dup2(2, 1) // library chatter must not mix with the sound
-// `EdithVoice hear folder turnFolder`: Dora's ear for Nepali and English mixed, and her sense for a finished sentence. "-" leaves the ear out.
+// `DoraVoice hear folder turnFolder`: Dora's ear for Nepali and English mixed, and her sense for a finished sentence. "-" leaves the ear out.
 // A line "id sampleCount\n" and 16 kHz 32-bit samples come in, one JSON line {"id":1,"text":"…","turn":0.97} goes out; turn is how sure she is that the speaker has finished.
 if CommandLine.arguments.count > 2, CommandLine.arguments[1] == "hear" {
     Memory.cacheLimit = 128 << 20

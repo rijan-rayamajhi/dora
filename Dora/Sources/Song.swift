@@ -3,8 +3,8 @@ import AppKit
 /// "What song is this?": music in the room, for example from a phone, named by the Shazam recognition that is part of macOS.
 /// It is reached through a small shortcut, because Apple gives apps their own access only with a paid developer account.
 enum Song {
-    /// "Edith song" was its name before she became Dora; a Mac that has that one keeps using it.
-    static let shortcut = "Dora song", before = "Edith song", tool = "mcp__mac__what_song", longest = 26.0
+    /// A Mac that has the shortcut under its earlier name keeps using it.
+    static let shortcut = "Dora song", before = Before.song, tool = "mcp__mac__what_song", longest = 26.0
     /// The shortcut as a file, signed by Apple, for a Mac that does not have it yet.
     static let file = Bundle.main.resourceURL!.appendingPathComponent("song/Dora song.shortcut")
     private static let en = #"\b(what|which)(\W*(s|is))?( the)?( name of)?( this| that| the)? (song|music|tune|track)( name)?(\W*(s|is))?( this| that| it| playing)\b|\bwhat(\W*s| is) (this|that) (song|music|tune|track)\b|\b(name of|recogni[sz]e|identify|shazam) (this|that|the) (song|music|tune|track)\b|\bwho(\W*s| is) (singing|the singer)\b|\bwho sings (this|that|it)\b"#
@@ -35,7 +35,7 @@ extension Hands {
     }
     func whatSong() throws -> String {
         guard let name = shortcut() else { NSWorkspace.shared.open(Song.file); throw Fail(m: "This Mac does not have the small shortcut “\(Song.shortcut)” yet. It has just been opened in the Shortcuts app. Tell the user to click Add Shortcut there once, and then to ask again. Do not click it for them.") }
-        let out = FileManager.default.temporaryDirectory.appendingPathComponent("edith-song-\(UUID().uuidString).txt"), p = Process(), err = Pipe(), t0 = Date(); defer { try? FileManager.default.removeItem(at: out) }
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("dora-song-\(UUID().uuidString).txt"), p = Process(), err = Pipe(), t0 = Date(); defer { try? FileManager.default.removeItem(at: out) }
         p.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts"); p.arguments = ["run", name, "--output-path", out.path, "--output-type", "public.plain-text"]
         p.standardInput = FileHandle.nullDevice; p.standardOutput = FileHandle.nullDevice; p.standardError = err
         do { try p.run() } catch { throw Fail(m: "The song recognition could not be started: \(error.localizedDescription)") }

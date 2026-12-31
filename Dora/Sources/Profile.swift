@@ -3,7 +3,7 @@ import Foundation
 /// Who the owner is, in their own words: one line per topic in `profile.md`. It is sent to Claude with every request, like the other notes.
 enum Profile {
     #if TESTS
-    static let file = ProcessInfo.processInfo.environment["EDITH_PROFILE"].map { URL(fileURLWithPath: $0) } ?? Store.dir.appendingPathComponent("profile.md")
+    static let file = ProcessInfo.processInfo.environment["DORA_PROFILE"].map { URL(fileURLWithPath: $0) } ?? Store.dir.appendingPathComponent("profile.md")
     #else
     static let file = Store.dir.appendingPathComponent("profile.md")
     #endif

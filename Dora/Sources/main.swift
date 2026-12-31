@@ -2,7 +2,7 @@ import AppKit
 
 setlinebuf(stdout)
 // Only Dora herself may start her hands. Otherwise any program could click and type with her permissions.
-if CommandLine.arguments.contains("--hands") { guard Mac.startedByEdith else { print("Only Dora can start this."); exit(1) }; Hands().run() }
+if CommandLine.arguments.contains("--hands") { guard Mac.startedByDora else { print("Only Dora can start this."); exit(1) }; Hands().run() }
 let args = testArgs
 #if TESTS
 if args.contains("--fetch-voice") { Checks.fetchVoice() }
@@ -39,6 +39,9 @@ if let i = args.firstIndex(of: "--say"), args.count > i + 1 { Checks.say(args[i 
 if let i = args.firstIndex(of: "--wake-bench"), args.count > i + 1 { Checks.wakeBench(args[i + 1]) }
 #endif
 // Only one Dora at a time.
-if !args.contains(where: ["--snapshot", "--rehearse", "--echo", "--setup-snapshot", "--settings-snapshot", "--teach", "--as-new"].contains), let other = NSRunningApplication.runningApplications(withBundleIdentifier: Hands.me).first(where: { $0 != .current }) { other.activate(); exit(0) }
+if !args.contains(where: ["--snapshot", "--rehearse", "--echo", "--setup-snapshot", "--settings-snapshot", "--teach", "--as-new"].contains), let other = [Hands.me, Before.app].flatMap(NSRunningApplication.runningApplications(withBundleIdentifier:)).first(where: { $0 != .current }) { other.activate(); exit(0) }
+#if !TESTS
+Before.moveIn()
+#endif
 let app = NSApplication.shared, delegate = App()
 app.setActivationPolicy(.accessory); app.delegate = delegate; app.run()

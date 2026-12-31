@@ -9,7 +9,7 @@ final class Hands {
     var rest: [Stroke] = [], canvas: Canvas?
     private(set) var elements: [Int: (el: AXUIElement, label: String)] = [:], next = 1; var shot = CGSize.zero
     struct Fail: Error { let m: String }
-    static let me = "local.edith.app"
+    static let me = "local.dora.app"
 
     func run() -> Never {
         Human.shared.start()
@@ -755,7 +755,7 @@ final class Hands {
         return try captureSlowly()
     }
     func captureSlowly() throws -> CGImage {
-        let u = FileManager.default.temporaryDirectory.appendingPathComponent("edith-\(UUID().uuidString).png"); defer { try? FileManager.default.removeItem(at: u) }
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent("dora-\(UUID().uuidString).png"); defer { try? FileManager.default.removeItem(at: u) }
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-D", "\((Hands.displays.firstIndex(of: screen) ?? 0) + 1)", u.path]; try p.run(); p.waitUntilExit()
         guard let src = CGImageSourceCreateWithURL(u as CFURL, nil), let im = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 1440] as CFDictionary) else { throw Fail(m: "Could not take a screenshot.") }
         return im

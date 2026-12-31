@@ -27,7 +27,7 @@ enum Mac {
         return s["CGSSessionScreenIsLocked"] as? Bool == true || s[kCGSessionOnConsoleKey as String] as? Bool == false
     }
     /// True when Dora's own app is among the programs that started this one.
-    static var startedByEdith: Bool {
+    static var startedByDora: Bool {
         func path(_ p: pid_t) -> String { var b = [CChar](repeating: 0, count: 4096); return proc_pidpath(p, &b, 4096) > 0 ? String(cString: b) : "" }
         let me = path(getpid()); var p = getppid()
         for _ in 0..<6 {
@@ -38,13 +38,32 @@ enum Mac {
     }
 }
 
+/// Her name before Dora. Only used so that a Mac with that version keeps her memory, voices and settings.
+enum Before {
+    static let name = "Edith", app = "local.edith.app", song = "Edith song"
+    /// Copies what the new folder does not have yet; the old folder stays as it is. True when nothing failed.
+    static func copy(_ old: URL, to new: URL) -> Bool {
+        let f = FileManager.default; var fine = true
+        for n in (try? f.contentsOfDirectory(atPath: old.path)) ?? [] {
+            let to = new.appendingPathComponent(n); rmdir(to.path) // removes only an empty folder
+            if !f.fileExists(atPath: to.path) { do { try f.copyItem(at: old.appendingPathComponent(n), to: to) } catch { fine = false } }
+        }
+        return fine
+    }
+    static func moveIn() {
+        let old = Store.dir.deletingLastPathComponent().appendingPathComponent(name)
+        guard !Store.d.bool(forKey: "movedIn"), FileManager.default.fileExists(atPath: old.path), copy(old, to: Store.dir) else { return }
+        for (k, v) in Store.d.persistentDomain(forName: app) ?? [:] where Store.d.object(forKey: k) == nil { Store.d.set(v, forKey: k) }
+        Store.d.set(true, forKey: "movedIn")
+    }
+}
+
 /// Settings, files and the private activity log.
 enum Store {
     static let d = UserDefaults.standard
     static let home = FileManager.default.homeDirectoryForCurrentUser.path
     static let dir: URL = {
-        // She was called Edith first. Her folder and the app's id keep that name, so memory, voice profile and permissions stay valid.
-        let u = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Edith")
+        let u = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Dora")
         for x in ["", "workspace", "log"] {
             try? FileManager.default.createDirectory(at: u.appendingPathComponent(x), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         }
@@ -83,7 +102,7 @@ enum Store {
     static func log(_ kind: String, _ text: String) {
         if testing { if testArgs.contains(where: ["--as-idle", "--listen"].contains) { print(kind, text) }; return }
         logLock.lock(); defer { logLock.unlock() }
-        if !waiting.isEmpty, ["does", "asks", "check", "STOP", "joined", "error", "edith"].contains(kind) { let w = waiting; waiting = []; for t in w { log("you", t) } }
+        if !waiting.isEmpty, ["does", "asks", "check", "STOP", "joined", "error", "dora"].contains(kind) { let w = waiting; waiting = []; for t in w { log("you", t) } }
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd HH:mm:ss"
         let now = f.string(from: Date())
         append("\(now.suffix(8))  \(kind.padding(toLength: 8, withPad: " ", startingAt: 0))  \(text.replacingOccurrences(of: "\n", with: " ⏎ ").prefix(600))",

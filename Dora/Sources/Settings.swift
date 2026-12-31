@@ -64,7 +64,7 @@ struct SettingsPane: View {
                 Toggle("Start when I log in", isOn: m.bind(\.login) { on in if on { try? SMAppService.mainApp.register() } else { try? SMAppService.mainApp.unregister() } })
             }
             Section("Look") {
-                Picker("Color", selection: m.bind(\.coat) { m.set($0, "coat"); m.app?.pet.js("edith.load('\($0)')") }) { ForEach(Pet.coats, id: \.0) { Text($0.1).tag($0.0) } }
+                Picker("Color", selection: m.bind(\.coat) { m.set($0, "coat"); m.app?.pet.js("dora.load('\($0)')") }) { ForEach(Pet.coats, id: \.0) { Text($0.1).tag($0.0) } }
                 Picker("Size", selection: m.bind(\.size) { m.set($0, "size"); m.app?.pet.resize($0) }) { ForEach(Pet.sizes, id: \.1) { Text($0.0).tag($0.1) } }.pickerStyle(.segmented)
             }
             Section {

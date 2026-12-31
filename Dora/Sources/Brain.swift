@@ -61,7 +61,7 @@ final class Brain {
     /// "auto", "opus" or "sonnet". On 57 test requests of 31 December both did equally well; Sonnet starts about half a second sooner.
     static var model: String {
         #if TESTS
-        if let m = ProcessInfo.processInfo.environment["EDITH_MODEL"] { return m }
+        if let m = ProcessInfo.processInfo.environment["DORA_MODEL"] { return m }
         #endif
         return Store.d.string(forKey: "model") ?? "auto"
     }
@@ -113,7 +113,7 @@ final class Brain {
     private func prompt() -> String {
         let mem = Store.read(Store.memory).suffix(6000), rout = Store.read(Store.routines).suffix(6000)
         return """
-        You are Dora, a small friendly helper who lives on this Mac's screen and does tasks on it for its owner. \(mem.contains("Edith") ? "You were called Edith before: notes, files and folders with that name are yours, but you only call yourself Dora. " : "")\
+        You are Dora, a small friendly helper who lives on this Mac's screen and does tasks on it for its owner. \(mem.contains(Before.name) ? "You were called \(Before.name) before: notes, files and folders with that name are yours, but you only call yourself Dora. " : "")\
         Your replies are read aloud and shown in a tiny bubble: use one to three short plain sentences, no Markdown, no lists unless asked. \
         Do the task rather than explaining how. Requests are often dictated, so expect misheard words.
         Understanding: work out what they mean, from everything said in this conversation, what you did, what is on screen and the names listed below, not from the bare words. \
@@ -569,9 +569,9 @@ final class Brain {
             if stopping { if rejoin() { return }; finish("Stopped.", false); return }
             if bad && resumed && !answered, let t = last { shutdown(); session = nil; pending = 0; send(t); return } // saved conversation is gone
             if how == .ignore, !bad { Store.notForHer() }
-            pending = max(0, pending - 1); Store.log(bad ? "error" : "edith", how == .ignore ? "(ignored)" : how == .bye ? "(goodbye, not spoken) " + text : how == .quiet ? "(shown, not spoken) " + text : text)
+            pending = max(0, pending - 1); Store.log(bad ? "error" : "dora", how == .ignore ? "(ignored)" : how == .bye ? "(goodbye, not spoken) " + text : how == .quiet ? "(shown, not spoken) " + text : text)
             let say = text.isEmpty && how != .ignore && how != .bye ? (bad ? "Something went wrong. Please try again." : "Done.") : text
-            if remember, guest == nil { talked = Date(); if forgot { Recent.clear() } else if !bad, how != .ignore, how != .bye { Recent.add(you: words, edith: text) } }; if pending == 0 { forgot = false }
+            if remember, guest == nil { talked = Date(); if forgot { Recent.clear() } else if !bad, how != .ignore, how != .bye { Recent.add(you: words, dora: text) } }; if pending == 0 { forgot = false }
             if pending == 0 { onDone(say, bad); return }
             // Words added mid-task are usually answered in the same reply. If nothing new starts, everything is finished.
             if !text.isEmpty { onText(text) }
@@ -583,19 +583,19 @@ final class Brain {
 
 /// The last few things said, in a few words each, so a fresh conversation still knows what "that file" was. Kept one day, on this Mac only.
 enum Recent {
-    struct Turn: Codable { var at: Date, you: String, edith: String }
+    struct Turn: Codable { var at: Date, you: String, dora: String }
     #if TESTS
-    static var file: URL { ProcessInfo.processInfo.environment["EDITH_RECENT"].map { URL(fileURLWithPath: $0) } ?? Store.dir.appendingPathComponent("recent.json") }
+    static var file: URL { ProcessInfo.processInfo.environment["DORA_RECENT"].map { URL(fileURLWithPath: $0) } ?? Store.dir.appendingPathComponent("recent.json") }
     #else
     static var file: URL { Store.dir.appendingPathComponent("recent.json") }
     #endif
     static func short(_ t: String, _ n: Int) -> String { let x = t.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces); return x.count > n ? x.prefix(n) + "…" : x }
     static func kept(_ all: [Turn], now: Date = Date()) -> [Turn] { Array(all.filter { now.timeIntervalSince($0.at) < 86_400 }.suffix(12)) }
     private static var all: [Turn] { (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([Turn].self, from: $0) } ?? [] }
-    static func add(you: String, edith: String) {
-        guard !you.isEmpty, Profile.secret(you) == false, Profile.secret(edith) == false, let d = try? JSONEncoder().encode(kept(all + [Turn(at: Date(), you: short(you, 200), edith: short(edith, 260))])) else { return }
+    static func add(you: String, dora: String) {
+        guard !you.isEmpty, Profile.secret(you) == false, Profile.secret(dora) == false, let d = try? JSONEncoder().encode(kept(all + [Turn(at: Date(), you: short(you, 200), dora: short(dora, 260))])) else { return }
         try? d.write(to: file, options: .atomic); try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     }
     static func clear() { try? FileManager.default.removeItem(at: file) }
-    static var notes: String { kept(all).map { "\($0.at.formatted(date: .abbreviated, time: .shortened)): they said “\($0.you)”; you replied “\($0.edith)”" }.joined(separator: "\n") }
+    static var notes: String { kept(all).map { "\($0.at.formatted(date: .abbreviated, time: .shortened)): they said “\($0.you)”; you replied “\($0.dora)”" }.joined(separator: "\n") }
 }

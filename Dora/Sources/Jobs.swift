@@ -157,7 +157,7 @@ final class Jobs {
     static func sessions(within s: Double = 3600) -> [URL] {
         let fm = FileManager.default, home = URL(fileURLWithPath: Store.home), orca = home.appendingPathComponent("Library/Application Support/orca/claude-profiles")
         #if TESTS
-        if let t = ProcessInfo.processInfo.environment["EDITH_SESSIONS"] { return ((try? fm.contentsOfDirectory(at: URL(fileURLWithPath: t), includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "jsonl" } }
+        if let t = ProcessInfo.processInfo.environment["DORA_SESSIONS"] { return ((try? fm.contentsOfDirectory(at: URL(fileURLWithPath: t), includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "jsonl" } }
         #endif
         var roots = [home.appendingPathComponent(".claude/projects")]; roots += ((try? fm.contentsOfDirectory(at: orca, includingPropertiesForKeys: nil)) ?? []).map { $0.appendingPathComponent("home/projects") }
         if let c = Store.d.string(forKey: "claudeConfigDir") { roots.append(URL(fileURLWithPath: c).appendingPathComponent("projects")) }
@@ -170,7 +170,7 @@ final class Jobs {
     }
     /// Which of them is meant: by the name of its folder, or the only one at work.
     static func pick(_ hint: String, _ of: [(folder: String, state: Tail.State)]) -> Int? {
-        let w = hint.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 2 && !["the", "session", "orca", "claude", "project", "app"].contains($0) }.map { ["dora", "yourself"].contains($0) ? "edith" : $0 } // her own project kept its old name
+        let w = hint.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 2 && !["the", "session", "orca", "claude", "project", "app"].contains($0) }.map { $0 == "yourself" ? "dora" : $0 }
         if !w.isEmpty { let hit = of.indices.filter { i in let f = (of[i].folder as NSString).lastPathComponent.lowercased(); return w.contains { f.contains($0) || $0.contains(f) && f.count > 2 } }; if !hit.isEmpty { return hit.first { of[$0].state == .working } ?? hit[0] } ; return nil }
         let busy = of.indices.filter { of[$0].state == .working }; return busy.count == 1 ? busy[0] : of.count == 1 ? 0 : nil
     }
